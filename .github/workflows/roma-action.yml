@@ -19,11 +19,12 @@ jobs:
         run: |
           set -euo pipefail
           fixture="$RUNNER_TEMP/roma-fixture"
-          mkdir -p "$fixture/mock"
+          mkdir -p "$fixture/mock" "$GITHUB_WORKSPACE/fixture module"
           cat > "$fixture/roma" <<'SCRIPT'
           #!/bin/bash
           set -eu
           [[ -z "${GH_TOKEN:-}" ]]
+          pwd -P >> "$RUNNER_TEMP/roma-fixture/directories"
           printf '%s\n' "$*" >> "$RUNNER_TEMP/roma-fixture/commands"
           if [[ "$1" == modules ]]; then
             [[ "$#" == 9 && "$2" == --resolve && "$3" == --include-builtin && "$4" == --out &&
@@ -78,20 +79,39 @@ jobs:
           source: ${{ steps.fixture.outputs.source }}
           sha256: ${{ steps.fixture.outputs.sha256 }}
           release-token: fixture-token
+          workspace: fixture module
           resolve-native-modules: 'true'
           registries: |
             https://registry.tbzl.dev/
             https://bcr.bazel.build/
+      - name: Reject a workspace outside the checkout
+        id: outside
+        if: github.event.pull_request.head.repo.full_name == github.repository
+        continue-on-error: true
+        uses: ./roma
+        with:
+          version: v1.2.3
+          source: ${{ steps.fixture.outputs.source }}
+          sha256: ${{ steps.fixture.outputs.sha256 }}
+          release-token: fixture-token
+          workspace: ..
       - name: Require the expected commands and failure
         if: github.event.pull_request.head.repo.full_name == github.repository
         env:
+          OUTSIDE_OUTCOME: ${{ steps.outside.outcome }}
           OUTCOME: ${{ steps.negative.outcome }}
           SOURCES: ${{ steps.native.outputs.module-sources }}
         run: |
+          set -eu
           test "$OUTCOME" = failure
+          test "$OUTSIDE_OUTCOME" = failure
           test -d "$SOURCES"
           {
             printf 'build //:build\ntest //:test\nbuild //...\ntest //:fail\n'
             printf 'modules --resolve --include-builtin --out %s --registry https://registry.tbzl.dev/ --registry https://bcr.bazel.build/\n' "${SOURCES%/external}"
             printf 'build --fetched %s //...\ntest --fetched %s //...\n' "$SOURCES" "$SOURCES"
           } | diff - "$RUNNER_TEMP/roma-fixture/commands"
+          checkout=$(cd -- "$GITHUB_WORKSPACE" && pwd -P)
+          nested="$checkout/fixture module"
+          printf '%s\n' "$checkout" "$checkout" "$checkout" "$checkout" "$nested" "$nested" "$nested" |
+            diff - "$RUNNER_TEMP/roma-fixture/directories"

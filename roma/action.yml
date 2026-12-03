@@ -19,6 +19,9 @@ inputs:
   registries:
     description: Optional registry URLs in resolution priority order, one per line
     default: ''
+  workspace:
+    description: Workspace directory relative to the checkout
+    default: '.'
   build-args:
     description: Arguments to roma build, one per line
     default: //...
@@ -35,6 +38,32 @@ outputs:
 runs:
   using: composite
   steps:
+    - name: Resolve workspace directory
+      id: workspace
+      shell: bash
+      env:
+        ROMA_WORKSPACE: ${{ inputs.workspace }}
+      run: |
+        set -euo pipefail
+        if [[ -z "$ROMA_WORKSPACE" || "$ROMA_WORKSPACE" = /* ||
+              "$ROMA_WORKSPACE" = *$'\n'* || "$ROMA_WORKSPACE" = *$'\r'* ]]; then
+          echo "::error::workspace must be a relative directory within the checkout."
+          exit 1
+        fi
+        checkout=$(cd -- "$GITHUB_WORKSPACE" && pwd -P)
+        if ! workspace=$(cd -- "$checkout/$ROMA_WORKSPACE" 2>/dev/null && pwd -P); then
+          echo "::error::workspace does not identify an existing directory."
+          exit 1
+        fi
+        case "$workspace" in
+          "$checkout"|"$checkout/"*) ;;
+          *) echo "::error::workspace resolves outside the checkout."; exit 1 ;;
+        esac
+        if [[ "$workspace" = *$'\n'* || "$workspace" = *$'\r'* ]]; then
+          echo "::error::workspace resolves to an unsupported path."
+          exit 1
+        fi
+        printf 'directory=%s\n' "$workspace" >> "$GITHUB_OUTPUT"
     - name: Install pinned Roma release
       id: install
       shell: bash
@@ -92,6 +121,7 @@ runs:
       id: modules
       if: inputs.resolve-native-modules == 'true'
       shell: bash
+      working-directory: ${{ steps.workspace.outputs.directory }}
       env:
         ROMA: ${{ steps.install.outputs.executable }}
         REGISTRIES: ${{ inputs.registries }}
@@ -106,6 +136,7 @@ runs:
         printf 'sources=%s\n' "$state/external" >> "$GITHUB_OUTPUT"
     - name: Build and test the checkout
       shell: bash
+      working-directory: ${{ steps.workspace.outputs.directory }}
       env:
         ROMA: ${{ steps.install.outputs.executable }}
         MODULE_SOURCES: ${{ steps.modules.outputs.sources }}
