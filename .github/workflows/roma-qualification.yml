@@ -69,10 +69,19 @@ jobs:
             ${{ env.BAZEL_REGISTRY }}
           build-args: //:tbzl-setup
           test-args: //...
+      - name: Check Roma binary startup and required arguments
+        id: startup
+        shell: bash
+        run: |
+          set -euo pipefail
+          status=0
+          output=$("./roma-out/bin/tbzl-setup" configure 2>&1) || status=$?
+          [[ "$status" == 1 && "$output" == '::error title=setup-tbzl::--profile is required' ]]
       - name: Record artifact hashes and missing paths
         if: ${{ !cancelled() }}
         env:
           QUALIFICATION: ${{ steps.qualification.outcome }}
+          STARTUP: ${{ steps.startup.outcome }}
           SOURCE_CHECKOUT: ${{ steps.source.outcome }}
         shell: bash
         run: |
@@ -80,7 +89,11 @@ jobs:
           evidence="$RUNNER_TEMP/qualification-roma-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
           mkdir -p "$evidence"
           printf 'EVIDENCE_DIR=%s\n' "$evidence" >> "$GITHUB_ENV"
-          printf '%s\n' "$QUALIFICATION" > "$evidence/result.txt"
+          result=failure
+          if [[ "$QUALIFICATION" == success && "$STARTUP" == success ]]; then
+            result=success
+          fi
+          printf '%s\n' "$result" > "$evidence/result.txt"
           if [[ "$SOURCE_CHECKOUT" == success ]]; then
             git rev-parse HEAD > "$evidence/commit.txt"
           fi
@@ -143,17 +156,26 @@ jobs:
         run: |
           set -euo pipefail
           scratch=$(mktemp -d "$RUNNER_TEMP/qualification-bazel.XXXXXX")
-          bazel_local=(bazel --nosystem_rc --nohome_rc --output_user_root="$scratch")
-          local_flags=(--remote_cache= --remote_executor= --jobs=4)
+          bazel_local=(bazel --nosystem_rc --nohome_rc --output_user_root="$scratch" --host_jvm_args=-Xmx2g)
+          local_flags=(--remote_cache= --remote_executor= --jobs=2)
           test_status=0
           build_status=0
           "${bazel_local[@]}" test //... --config=ci --keep_going "${local_flags[@]}" || test_status=$?
           "${bazel_local[@]}" build //:tbzl-setup "${local_flags[@]}" || build_status=$?
           [[ "$test_status" == 0 && "$build_status" == 0 ]]
+      - name: Check Bazel binary startup and required arguments
+        id: startup
+        shell: bash
+        run: |
+          set -euo pipefail
+          status=0
+          output=$("./bazel-bin/tbzl-setup" configure 2>&1) || status=$?
+          [[ "$status" == 1 && "$output" == '::error title=setup-tbzl::--profile is required' ]]
       - name: Record artifact hashes and missing paths
         if: ${{ !cancelled() }}
         env:
           QUALIFICATION: ${{ steps.qualification.outcome }}
+          STARTUP: ${{ steps.startup.outcome }}
           SOURCE_CHECKOUT: ${{ steps.source.outcome }}
         shell: bash
         run: |
@@ -161,7 +183,11 @@ jobs:
           evidence="$RUNNER_TEMP/qualification-bazel-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
           mkdir -p "$evidence"
           printf 'EVIDENCE_DIR=%s\n' "$evidence" >> "$GITHUB_ENV"
-          printf '%s\n' "$QUALIFICATION" > "$evidence/result.txt"
+          result=failure
+          if [[ "$QUALIFICATION" == success && "$STARTUP" == success ]]; then
+            result=success
+          fi
+          printf '%s\n' "$result" > "$evidence/result.txt"
           if [[ "$SOURCE_CHECKOUT" == success ]]; then
             git rev-parse HEAD > "$evidence/commit.txt"
           fi
