@@ -264,9 +264,11 @@ fn an_empty_token_file_is_loud() {
     let tok = d.join("empty");
     std::fs::write(&tok, "").unwrap();
     let env = vec![("FASTVERK_TOKEN_FILE_RBE_TBZL_DEV", tok.display().to_string())];
+    let findings = verify::all(&Doc::default().build(), &ctx(&helper, env));
+    let fatal_codes = fatal(&findings);
     assert!(
-        fatal(&verify::all(&Doc::default().build(), &ctx(&helper, env)))
-            .contains(&"TBZL-CRED-ANON")
+        fatal_codes.contains(&"TBZL-CRED-ANON"),
+        "empty token fixture produced unexpected fatal diagnostic codes: {fatal_codes:?}"
     );
 }
 
