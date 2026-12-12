@@ -16,6 +16,9 @@ inputs:
   resolve-native-modules:
     description: Resolve pinned Bzlmod sources and built-in modules before building
     default: 'false'
+  isolate-go-repository-caches:
+    description: Use job-local Gazelle Go caches outside verified repository outputs
+    default: 'false'
   registries:
     description: Optional registry URLs in resolution priority order, one per line
     default: ''
@@ -29,6 +32,9 @@ inputs:
     description: Arguments to roma test, one per line
     default: //...
 outputs:
+  go-cache-root:
+    description: Root of the job-local Go caches when isolation is enabled
+    value: ${{ steps.checks.outputs.go-cache-root }}
   module-sources:
     description: Directory of fetched modules when native resolution is enabled
     value: ${{ steps.modules.outputs.sources }}
@@ -135,6 +141,7 @@ runs:
         "$ROMA" modules --resolve --include-builtin --out "$state" "${registry_args[@]}"
         printf 'sources=%s\n' "$state/external" >> "$GITHUB_OUTPUT"
     - name: Build and test the checkout
+      id: checks
       shell: bash
       working-directory: ${{ steps.workspace.outputs.directory }}
       env:
@@ -142,8 +149,20 @@ runs:
         MODULE_SOURCES: ${{ steps.modules.outputs.sources }}
         BUILD_ARGS: ${{ inputs.build-args }}
         TEST_ARGS: ${{ inputs.test-args }}
+        ISOLATE_GO_REPOSITORY_CACHES: ${{ inputs.isolate-go-repository-caches }}
       run: |
         set -euo pipefail
+        case "$ISOLATE_GO_REPOSITORY_CACHES" in
+          true)
+            go_state=$(mktemp -d "$RUNNER_TEMP/roma-go.XXXXXX")
+            export GO_REPOSITORY_USE_HOST_CACHE=1 GOENV=off
+            export GOPATH="$go_state/path" GOCACHE="$go_state/build" GOMODCACHE="$go_state/modules"
+            mkdir "$GOPATH" "$GOCACHE" "$GOMODCACHE"
+            printf 'go-cache-root=%s\n' "$go_state" >> "$GITHUB_OUTPUT"
+            ;;
+          false) ;;
+          *) echo "::error::isolate-go-repository-caches must be true or false."; exit 1 ;;
+        esac
         build_args=()
         test_args=()
         while IFS= read -r arg; do

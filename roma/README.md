@@ -1,6 +1,6 @@
 # Build and test with Roma
 
-This composite action runs `roma build //...` followed by `roma test //...` by default in the checked-out workspace. A download, verification, build, or test failure fails the step. The action returns the installed executable path as the `executable` output. It does not configure caching or publish build artifacts.
+This composite action runs `roma build //...` followed by `roma test //...` by default in the checked-out workspace. A download, verification, build, or test failure fails the step. The action returns the installed executable path as the `executable` output. It can isolate Gazelle's Go caches within a job. It does not publish build artifacts.
 
 Use a trusted job with checkout, Bash, GitHub CLI, `shasum`, and `tar`. Select the runner in the calling job. Keep the version, source commit, and digest together in reviewed configuration. The digest must identify the archive for that job's native platform.
 
@@ -15,6 +15,18 @@ Use a trusted job with checkout, Bash, GitHub CLI, `shasum`, and `tar`. Select t
 | `workspace` | Directory relative to the checkout. Defaults to `.`. Use a module subdirectory for a repository with several independent workspaces. |
 | `build-args` | Optional build arguments, one per line. Defaults to `//...`. |
 | `test-args` | Optional test arguments, one per line. Defaults to `//...`. |
+| `isolate-go-repository-caches` | Set to `true` to keep Gazelle Go caches outside Roma’s verified repository outputs. Defaults to `false`. |
+
+For Gazelle consumers, `isolate-go-repository-caches: 'true'` uses new Go cache directories under the runner's temporary directory. The Action shares them between its build and test steps. The installed Roma release must forward Gazelle's Go cache environment to native repository rules.
+
+Use the `go-cache-root` output for additional Roma commands in the same job. Pass it as an environment variable to the shell step, then export the same cache paths before invoking Roma.
+
+```bash
+export GO_REPOSITORY_USE_HOST_CACHE=1 GOENV=off
+export GOPATH="$GO_CACHE_ROOT/path"
+export GOCACHE="$GO_CACHE_ROOT/build"
+export GOMODCACHE="$GO_CACHE_ROOT/modules"
+```
 
 With native module resolution enabled, the action runs `roma modules --resolve --include-builtin` in the selected workspace, stores its sources in a job-local temporary directory, and passes that directory to both commands through `--fetched`. The `module-sources` output exposes the same directory for follow-on commands in the job. Configure required SDKs and repository authentication before calling the action. For example, install a Java runtime before enabling this input for rules_tla. For a separate clean comparison, resolve modules again from the comparison workspace. Set `registries` in the same order as the repository's Bazel configuration. For example, Truss uses `https://registry.tbzl.dev/` followed by `https://bcr.bazel.build/`.
 
