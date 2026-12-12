@@ -32,6 +32,11 @@ jobs:
               "$8" == --registry && "$9" == https://bcr.bazel.build/ ]]
             mkdir "$5/external"
           fi
+          if [[ "${2:-}" == --fetched ]]; then
+            [[ "$GO_REPOSITORY_USE_HOST_CACHE" == 1 && "$GOENV" == off ]]
+            [[ -d "$GOPATH" && -d "$GOCACHE" && -d "$GOMODCACHE" ]]
+            printf '%s %s %s\n' "$GOPATH" "$GOCACHE" "$GOMODCACHE" >> "$RUNNER_TEMP/roma-fixture/go-caches"
+          fi
           if [[ "$1" == test && "$2" == //:fail ]]; then exit 9; fi
           SCRIPT
           chmod +x "$fixture/roma"
@@ -81,6 +86,7 @@ jobs:
           release-token: fixture-token
           workspace: fixture module
           resolve-native-modules: 'true'
+          isolate-go-repository-caches: 'true'
           registries: |
             https://registry.tbzl.dev/
             https://bcr.bazel.build/
@@ -101,11 +107,16 @@ jobs:
           OUTSIDE_OUTCOME: ${{ steps.outside.outcome }}
           OUTCOME: ${{ steps.negative.outcome }}
           SOURCES: ${{ steps.native.outputs.module-sources }}
+          GO_CACHE_ROOT: ${{ steps.native.outputs.go-cache-root }}
         run: |
           set -eu
           test "$OUTCOME" = failure
           test "$OUTSIDE_OUTCOME" = failure
           test -d "$SOURCES"
+          [[ "$GO_CACHE_ROOT" == "$RUNNER_TEMP"/roma-go.* ]]
+          for _ in 1 2; do
+            printf '%s/path %s/build %s/modules\n' "$GO_CACHE_ROOT" "$GO_CACHE_ROOT" "$GO_CACHE_ROOT"
+          done | diff - "$RUNNER_TEMP/roma-fixture/go-caches"
           {
             printf 'build //:build\ntest //:test\nbuild //...\ntest //:fail\n'
             printf 'modules --resolve --include-builtin --out %s --registry https://registry.tbzl.dev/ --registry https://bcr.bazel.build/\n' "${SOURCES%/external}"
