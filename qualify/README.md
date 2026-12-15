@@ -31,7 +31,13 @@ and checks Roma fixes before they are released.
 3. **`compare.py`** produces one verdict:
    - `pass`: both lanes passed at the same commit and every declared product is
      byte-identical.
-   - Otherwise one of: `roma-fail`, `bazel-fail`, `commit-mismatch`, or `parity-fail`.
+   - Otherwise the first of these that holds:
+     - `commit-mismatch`: the lanes recorded different commits.
+     - `both-fail`: both lanes failed, so Bazel fails at this commit too.
+     - `bazel-fail`: only the Bazel lane failed.
+     - `roma-fail`: only the Roma lane failed.
+     - `commit-mismatch`: both lanes passed, but one recorded no commit.
+     - `parity-fail`: a declared product differs between the lanes or is missing.
 
 Each lane writes `result.json` with these fields:
 - every step's command, exit code, and duration;

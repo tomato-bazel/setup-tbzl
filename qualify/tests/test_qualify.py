@@ -62,7 +62,9 @@ case "$cmd" in
     done
     mkdir -p bazel-out/bin/out
     printf '%s\\n' "${BAZEL_CONTENT:-$FAKE_CONTENT}" > bazel-out/bin/out/a.txt ;;
-  test|shutdown) ;;
+  test)
+    if [ -n "${FAKE_TEST_FAIL:-}" ]; then echo "ERROR: //:t failed"; exit 3; fi ;;
+  shutdown) ;;
   info) echo "$PWD/bazel-out/bin" ;;
 esac
 """
@@ -206,6 +208,30 @@ class LaneTest(unittest.TestCase):
         self.assertIn("//:t failed", result["first_error"])
         self.lane("bazel", spec)
         self.assertEqual(self.verdict(spec)["verdict"], "roma-fail")
+
+    def test_a_failure_in_both_lanes_is_both_fail(self):
+        spec = self.write_spec(roma={"env": {"FAKE_TEST_FAIL": "1"}}, bazel={"env": {"FAKE_TEST_FAIL": "1"}})
+        self.lane("roma", spec)
+        self.lane("bazel", spec)
+        summary = self.verdict(spec)
+        self.assertEqual(summary["verdict"], "both-fail")
+        self.assertEqual(summary["bazel"]["failed_step"], "test")
+
+    def test_a_failure_in_bazel_alone_is_bazel_fail(self):
+        spec = self.write_spec(bazel={"env": {"FAKE_TEST_FAIL": "1"}})
+        self.lane("roma", spec)
+        self.lane("bazel", spec)
+        self.assertEqual(self.verdict(spec)["verdict"], "bazel-fail")
+
+    def test_different_commits_outrank_lane_failures(self):
+        spec = self.write_spec(roma={"env": {"FAKE_TEST_FAIL": "1"}})
+        self.lane("roma", spec)
+        self.lane("bazel", spec)
+        result = self.root / "out" / "bazel" / "result.json"
+        data = json.loads(result.read_text())
+        data["commit"] = "0" * 40
+        result.write_text(json.dumps(data))
+        self.assertEqual(self.verdict(spec)["verdict"], "commit-mismatch")
 
     def test_expected_failure_probe(self):
         spec = self.write_spec(expect_failure=[{"target": "//fail:probe", "contains": ["as designed"]}])

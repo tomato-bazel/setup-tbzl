@@ -57,7 +57,7 @@ on:
         required: true
     outputs:
       verdict:
-        description: pass, roma-fail, bazel-fail, parity-fail, or commit-mismatch
+        description: pass, commit-mismatch, both-fail, bazel-fail, roma-fail, or parity-fail
         value: ${{ jobs.compare.outputs.verdict }}
 
 permissions:

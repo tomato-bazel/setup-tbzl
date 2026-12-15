@@ -5,6 +5,16 @@ Inputs are the two lane output directories written by `lane.py`. A lane that nev
 `result.json` may instead carry `killed.json` (the sandbox driver writes it when Kubernetes
 kills a lane container, for example for memory). The verdict is `pass` only when both lanes
 passed at the same commit and every declared product is byte-identical.
+
+Otherwise the first of these that holds names the verdict:
+- `commit-mismatch`: the lanes recorded different commits, so neither result says anything
+  about the other.
+- `both-fail`: both lanes failed. Bazel fails too, so the commit or the spec is at fault
+  until the Roma failure is shown to differ.
+- `bazel-fail`: only the Bazel lane failed.
+- `roma-fail`: only the Roma lane failed.
+- `commit-mismatch`: both lanes passed, but one recorded no commit.
+- `parity-fail`: a declared product differs or is missing.
 """
 
 from __future__ import annotations
@@ -64,11 +74,17 @@ def compare(spec: dict, roma_dir: pathlib.Path, bazel_dir: pathlib.Path) -> tupl
         parity = "identical"
 
     commits = {roma.get("commit"), bazel.get("commit")}
-    if roma["status"] != "pass":
-        verdict = "roma-fail"
-    elif bazel["status"] != "pass":
+    recorded = None not in commits  # a killed or missing lane records no commit
+    roma_passed, bazel_passed = roma["status"] == "pass", bazel["status"] == "pass"
+    if recorded and len(commits) != 1:
+        verdict = "commit-mismatch"
+    elif not roma_passed and not bazel_passed:
+        verdict = "both-fail"
+    elif not bazel_passed:
         verdict = "bazel-fail"
-    elif None in commits or len(commits) != 1:
+    elif not roma_passed:
+        verdict = "roma-fail"
+    elif not recorded:
         verdict = "commit-mismatch"
     elif parity in ("different", "incomplete"):
         verdict = "parity-fail"
