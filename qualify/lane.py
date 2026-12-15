@@ -223,13 +223,26 @@ def roma_lane(args, spec: dict, lane: Lane, work: pathlib.Path, ws: pathlib.Path
         fetched = ["--fetched", str(state / "external")]
 
     jobs = [f"--jobs={spec['roma']['jobs']}"]
-    build = spec["build"]
-    code, _ = lane.run("build", [roma, "build", *fetched, *jobs, *build["flags"],
-                                 *spec["roma"]["build_flags"], *build["targets"]], cwd=ws, env=env)
-    if code == 0 and spec["test"]["targets"]:
-        test = spec["test"]
-        lane.run("test", [roma, "test", *fetched, *jobs, *test["flags"],
-                          *spec["roma"]["test_flags"], *test["targets"]], cwd=ws, env=env)
+    build, test = spec["build"], spec["test"]
+    # One command for all patterns, or, as in CI that runs Roma once per pattern, one command
+    # per pattern in order, stopping at the first failure. Each such step names its pattern.
+    per_pattern = spec["roma"]["one_pattern_per_command"]
+
+    def commands(phase: str, targets: list[str]) -> list[tuple[str, list[str]]]:
+        return [(f"{phase} {t}", [t]) for t in targets] if per_pattern else [(phase, targets)]
+
+    code = 0
+    for step, targets in commands("build", build["targets"]):
+        code, _ = lane.run(step, [roma, "build", *fetched, *jobs, *build["flags"],
+                                  *spec["roma"]["build_flags"], *targets], cwd=ws, env=env)
+        if code != 0:
+            break
+    if code == 0 and test["targets"]:
+        for step, targets in commands("test", test["targets"]):
+            code, _ = lane.run(step, [roma, "test", *fetched, *jobs, *test["flags"],
+                                      *spec["roma"]["test_flags"], *targets], cwd=ws, env=env)
+            if code != 0:
+                break
     for index, probe in enumerate(spec["expect_failure"]):
         _, output = lane.run(f"expect-failure-{index}",
                              [roma, "build", *fetched, *jobs, *build["flags"], probe["target"]],

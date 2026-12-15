@@ -62,6 +62,7 @@ Each repository keeps its spec at `.github/roma-qualification/spec.json`. Every 
   "build": {"flags": [], "targets": ["//..."]},
   "test":  {"flags": [], "targets": ["//..."]},
   "roma":  {"jobs": 2, "isolate_go_caches": false, "resolve_native_modules": true,
+            "one_pattern_per_command": false,
             "input_roots": "/usr/bin:/usr/lib:/usr/include:/usr/local/include",
             "build_flags": ["--define", "java_runtime_version=remotejdk_21"],
             "test_flags": ["--define", "java_runtime_version=remotejdk_21"],
@@ -83,6 +84,10 @@ Each repository keeps its spec at `.github/roma-qualification/spec.json`. Every 
 - `build` and `test` flags go to both lanes. `roma.*_flags` and `bazel.*_flags` go to one lane
   only.
 - `env` applies to both lanes.
+- `roma.one_pattern_per_command` runs one `roma build` per build pattern, then one `roma test`
+  per test pattern, in order, and stops at the first failure. Use it when the repository's
+  Roma CI runs each pattern as its own step. Those steps are named `build <pattern>` and
+  `test <pattern>`. It cannot apply a negative pattern. Bazel still takes all patterns at once.
 - `registries` are passed in order as `--registry`. Keep the same order as the repository's
   `.bazelrc`; Roma never reads `.bazelrc`.
 - A spec may not name a credential variable.

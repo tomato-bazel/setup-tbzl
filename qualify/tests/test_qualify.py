@@ -30,9 +30,16 @@ case "$1" in
       shift
     done ;;
   build)
+    patterns=0
     for arg in "$@"; do
       if [ "$arg" = //fail:probe ]; then echo "ERROR: probe failed as designed"; exit 1; fi
+      if [ "$arg" = "${FAKE_FAIL_TARGET:-}" ]; then echo "ERROR: $arg failed"; exit 1; fi
+      case "$arg" in //*) patterns=$((patterns + 1)) ;; esac
     done
+    # Like Roma alpha.6, which takes a single TARGET.
+    if [ -n "${FAKE_ONE_TARGET:-}" ] && [ "$patterns" -gt 1 ]; then
+      echo "error: unexpected argument found"; exit 2
+    fi
     mkdir -p roma-out/bin/out
     printf '%s\\n' "$FAKE_CONTENT" > roma-out/bin/out/a.txt ;;
   test)
@@ -102,6 +109,10 @@ class SpecTest(unittest.TestCase):
         self.assertEqual(spec["build"]["targets"], ["//..."])
         self.assertEqual(spec["roma"]["jobs"], 2)
         self.assertTrue(spec["roma"]["resolve_native_modules"])
+        self.assertFalse(spec["roma"]["one_pattern_per_command"])
+        with self.assertRaises(specmod.SpecError):
+            specmod.normalize({"repository": "tomato-bazel/x", "build": {"targets": ["//...", "-//x:y"]},
+                               "roma": {"one_pattern_per_command": True}})
         self.assertEqual(spec["sandbox"]["roma_memory"], "32Gi")
         self.assertEqual(spec["java"], "21")
 
@@ -232,6 +243,27 @@ class LaneTest(unittest.TestCase):
         data["commit"] = "0" * 40
         result.write_text(json.dumps(data))
         self.assertEqual(self.verdict(spec)["verdict"], "commit-mismatch")
+
+    def test_one_pattern_per_command_runs_each_pattern_alone(self):
+        targets = {"build": {"targets": ["//a/...", "//b/..."]}, "test": {"targets": ["//a:t", "//b:t"]}}
+        spec = self.write_spec(**targets, roma={"env": {"FAKE_ONE_TARGET": "1"}})
+        self.assertEqual(self.lane("roma", spec).returncode, 1)
+        self.assertIn("unexpected argument", self.result("roma")["first_error"])
+        spec = self.write_spec(**targets, roma={"env": {"FAKE_ONE_TARGET": "1"},
+                                                "one_pattern_per_command": True})
+        self.assertEqual(self.lane("roma", spec).returncode, 0, self.result("roma"))
+        steps = [s["name"] for s in self.result("roma")["steps"]]
+        self.assertEqual(steps, ["version", "modules", "build //a/...", "build //b/...",
+                                 "test //a:t", "test //b:t"])
+
+    def test_one_pattern_per_command_stops_at_the_first_failure(self):
+        spec = self.write_spec(build={"targets": ["//a/...", "//b/...", "//c/..."]},
+                               roma={"env": {"FAKE_FAIL_TARGET": "//b/..."}, "one_pattern_per_command": True})
+        self.assertEqual(self.lane("roma", spec).returncode, 1)
+        result = self.result("roma")
+        self.assertEqual(result["failed_step"], "build //b/...")
+        self.assertEqual(result["first_error"], "ERROR: //b/... failed")
+        self.assertEqual([s["name"] for s in result["steps"]], ["version", "modules", "build //a/...", "build //b/..."])
 
     def test_expected_failure_probe(self):
         spec = self.write_spec(expect_failure=[{"target": "//fail:probe", "contains": ["as designed"]}])

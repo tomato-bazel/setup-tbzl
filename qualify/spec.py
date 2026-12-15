@@ -83,7 +83,7 @@ def normalize(raw: dict) -> dict:
     sandbox = raw.get("sandbox", {}) or {}
     for name, section, allowed in (
         ("roma", roma, {"jobs", "build_flags", "test_flags", "env", "path", "input_roots",
-                        "isolate_go_caches", "resolve_native_modules"}),
+                        "isolate_go_caches", "resolve_native_modules", "one_pattern_per_command"}),
         ("bazel", bazel, {"version", "jobs", "build_flags", "test_flags", "env", "startup_flags",
                           "drop_lockfile"}),
         ("sandbox", sandbox, {"cpu", "roma_memory", "bazel_memory", "scratch", "timeout_seconds",
@@ -115,6 +115,12 @@ def normalize(raw: dict) -> dict:
         if not re.fullmatch(r"[A-Za-z0-9._-]+", name):
             raise SpecError("sandbox.private_repositories holds bare tomato-bazel repository names")
 
+    build, test = phase("build", ["//..."]), phase("test", ["//..."])
+    one_pattern_per_command = bool(roma.get("one_pattern_per_command", False))
+    if one_pattern_per_command and any(t.startswith("-") for t in build["targets"] + test["targets"]):
+        raise SpecError("roma.one_pattern_per_command runs each pattern alone, "
+                        "so it cannot apply a negative pattern")
+
     java = raw.get("java", "21")
     if java is not None and java not in ("17", "21", "25"):
         raise SpecError("java must be 17, 21, 25, or null")
@@ -124,8 +130,8 @@ def normalize(raw: dict) -> dict:
         "workspace": workspace,
         "registries": _strings(raw.get("registries"), "registries"),
         "env": _env(raw.get("env"), "env"),
-        "build": phase("build", ["//..."]),
-        "test": phase("test", ["//..."]),
+        "build": build,
+        "test": test,
         "roma": {
             "jobs": _int(roma.get("jobs"), 2, "roma.jobs", 1, 96),
             "build_flags": _strings(roma.get("build_flags"), "roma.build_flags"),
@@ -135,6 +141,8 @@ def normalize(raw: dict) -> dict:
             "input_roots": roma.get("input_roots") or "",
             "isolate_go_caches": bool(roma.get("isolate_go_caches", False)),
             "resolve_native_modules": bool(roma.get("resolve_native_modules", True)),
+            # Some repositories run Roma once per pattern in CI, one workflow step each.
+            "one_pattern_per_command": one_pattern_per_command,
         },
         "bazel": {
             # None: use the checkout's .bazelversion. The lane refuses to guess beyond that,
