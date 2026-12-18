@@ -442,7 +442,7 @@ fn recommending_local_fallback_is_reported() {
 
 // ── 4. two configurations in one workflow ─────────────────────────────────────────────────
 
-/// ⛔⛔ THE LIVE BUG, VERBATIM. `savvifi/aion`'s `.github/workflows/build.yml` carries
+/// ⛔⛔ THE LIVE BUG, VERBATIM. `gnomon-sh/gnomon`'s `.github/workflows/build.yml` carries
 /// workflow-level `env:` naming `rbe.fastverk.com` + `fastverk-id-aion` AND a job-level
 /// override naming `rbe.tbzl.dev` + `tbzl-id-build-plane`. The `build` job is correct; any
 /// job added to that workflow inherits the stale one. That is exactly how one PR failed.

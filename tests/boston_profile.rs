@@ -34,7 +34,7 @@ fn boston() -> tbzl_setup::protocol::Profile {
 ///
 ///   FAILED_PRECONDITION: No workers exist for instance name prefix "" platform {…}
 ///
-/// which reads as a dead endpoint rather than as a one-token mismatch. `savvifi/aion` carried a
+/// which reads as a dead endpoint rather than as a one-token mismatch. `gnomon-sh/gnomon` carried a
 /// comment asserting the string would NOT change, written from the previous cutover, and that
 /// comment was wrong this time.
 #[test]
@@ -92,7 +92,7 @@ fn local_fallback_is_off_so_a_broken_plane_cannot_pass() {
 /// GitHub holds a job whose `runs-on` matches no runner indefinitely rather than failing it, so
 /// a stale label reads as a slow build. tbzl-boston's set is `boston-linux-x64`; the AWS plane's
 /// is `tbzl-linux-x64`. This asserts the profile does not hand consumers the old one — which is
-/// precisely how `savvifi/aion` was stranded three times.
+/// precisely how `gnomon-sh/gnomon` was stranded three times.
 #[test]
 fn runner_label_is_this_planes_set_not_the_aws_one() {
     let p = boston();

@@ -2,7 +2,7 @@
 #
 # ⛔⛔ THE SECRET SCAN IS A REQUIRED CHECK, NOT ADVICE, AND THAT IS NOT OPTIONAL HERE.
 #
-# This repository is PUBLIC and must stay public: `savvifi/aion` is a different org from
+# This repository is PUBLIC and must stay public: `gnomon-sh/gnomon` is a different org from
 # `tomato-bazel`, and a private repo's Action cannot be consumed cross-org — the same wall
 # that forced `tbzl-profile` public. And within HOURS of `tbzl-profile` being made public, a
 # live BuildBuddy API key was committed into it, pasted out of a BEP fixture.

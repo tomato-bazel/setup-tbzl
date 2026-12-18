@@ -18,7 +18,7 @@
 //!      every build resolving that version gets identical bytes. An autotuner that varied
 //!      settings per run would destroy the comparability that makes tuning possible and make
 //!      regressions un-bisectable. See `protocol::Recommendations`.
-//!   3. **PUBLIC REPO, REAL SECRET GATE.** `savvifi/aion` is a different org from
+//!   3. **PUBLIC REPO, REAL SECRET GATE.** `gnomon-sh/gnomon` is a different org from
 //!      `tomato-bazel`, and a private repo's Action cannot be consumed cross-org. Public
 //!      means fixtures are published, and a live API key reached a public repo in this estate
 //!      within hours of the last time that happened. See `redact` and

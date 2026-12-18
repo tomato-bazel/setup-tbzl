@@ -514,7 +514,7 @@ fn platform_agreement(profile: &Profile) -> Vec<Finding> {
 }
 
 // ── V5 ────────────────────────────────────────────────────────────────────────────────────
-/// ⛔⛔ THE BUG THIS ACTION WAS WRITTEN FOR. `savvifi/aion`'s `build.yml` carried TWO endpoint
+/// ⛔⛔ THE BUG THIS ACTION WAS WRITTEN FOR. `gnomon-sh/gnomon`'s `build.yml` carried TWO endpoint
 /// configurations at once: workflow-level `env:` naming `rbe.fastverk.com` +
 /// `fastverk-id-aion`, and a job-level override naming `rbe.tbzl.dev` + `tbzl-id-build-plane`.
 /// The `build` job was correct; any job added to that workflow inherits the stale one, and
@@ -597,7 +597,7 @@ fn no_competing_bazelrc(profile: &Profile, ctx: &Context<'_>) -> Vec<Finding> {
             continue;
         }
         // ⛔ `--credential_helper` IS HOST-KEYED, AND TREATING IT AS A BARE FLAG WAS A FALSE
-        // POSITIVE THAT WOULD HAVE BLOCKED REAL CONSUMERS. `savvifi/expression` declares
+        // POSITIVE THAT WOULD HAVE BLOCKED REAL CONSUMERS. `gnomon-sh/expression` declares
         //
         //     common --credential_helper=github.com=%workspace%/tools/credhelper/gh-cred-helper.sh
         //     common --credential_helper=api.github.com=…
@@ -925,7 +925,7 @@ mod credential_helper_scope_tests {
         Profile::parse(crate::protocol::SAMPLE.as_bytes()).unwrap()
     }
 
-    /// ⛔ THE FALSE POSITIVE THAT WOULD HAVE BLOCKED savvifi/expression.
+    /// ⛔ THE FALSE POSITIVE THAT WOULD HAVE BLOCKED gnomon-sh/expression.
     ///
     /// Its .bazelrc registers helpers for `github.com` and `api.github.com` to fetch SOURCE.
     /// Bazel dispatches `--credential_helper` on the HOST, so those cannot collide with a helper

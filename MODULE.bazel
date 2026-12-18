@@ -1,7 +1,7 @@
 # setup-tbzl — the binary behind the composite Action.
 #
 # ⚠ ALL DEPENDENCIES ARE PUBLIC (BCR + crates.io), SO THIS BUILD NEEDS NO CREDENTIALS. That is
-# load-bearing rather than incidental. This repository is PUBLIC because `savvifi/aion` is a
+# load-bearing rather than incidental. This repository is PUBLIC because `gnomon-sh/gnomon` is a
 # different org from `tomato-bazel` and a private repo's Action cannot be consumed cross-org —
 # the same wall that forced `tbzl-profile` public. A build that needed a private registry
 # would put a credential back in front of every consumer, which is the problem this Action
