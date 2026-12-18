@@ -153,9 +153,9 @@ pub struct Execution {
     /// This is not redundant with `exec_properties`, and the difference is the entire point.
     /// `exec_properties` is what the platform TELLS clients to send; this is what the
     /// platform's workers SAY they serve. They are produced by different systems and have
-    /// already drifted in production: the `aion-ci` ConfigSet advertised account
+    /// already drifted in production: the `gnomon-ci` ConfigSet advertised account
     /// `491117466965` while the live `RbeCluster` and every real consumer used
-    /// `042825952740`. Nothing failed, because the ConfigSet was dead — but the same drift
+    /// `<AWS_ACCOUNT_ID>`. Nothing failed, because the ConfigSet was dead — but the same drift
     /// on a live path strands every action.
     ///
     /// The Action compares them and refuses to run if they disagree. That converts a
@@ -439,7 +439,7 @@ fn version_lt(a: &str, b: &str) -> bool {
 pub(crate) const SAMPLE: &str = r#"{
           "protocol": "tbzl.buildconfig/v1",
           "config_version": "2026-08-05.1",
-          "tenant": "savvifi",
+          "tenant": "gnomon-sh",
           "plane": "tbzl-build-plane",
           "facts": {
             "runner_label": "tbzl-linux-x64",
@@ -464,7 +464,7 @@ mod tests {
         r#"{
           "protocol": "tbzl.buildconfig/v1",
           "config_version": "2026-08-05.1",
-          "tenant": "savvifi",
+          "tenant": "gnomon-sh",
           "plane": "tbzl-build-plane",
           "facts": {
             "runner_label": "tbzl-linux-x64",
@@ -486,7 +486,7 @@ mod tests {
     #[test]
     fn parses_a_minimal_document() {
         let p = Profile::parse(minimal().as_bytes()).expect("valid");
-        assert_eq!(p.tenant, "savvifi");
+        assert_eq!(p.tenant, "gnomon-sh");
         assert_eq!(p.config_version, "2026-08-05.1");
         // Defaults must be the SAFE values, not the convenient ones.
         assert!(!p.recommendations.remote_local_fallback);

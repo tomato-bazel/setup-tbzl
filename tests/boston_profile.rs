@@ -28,13 +28,13 @@ fn boston() -> tbzl_setup::protocol::Profile {
 /// ⛔ THE ACCOUNT IN `container-image` CHANGED WITH THIS CUTOVER, UNLIKE THE PREVIOUS ONE.
 ///
 /// The exec property is an opaque routing token the scheduler string-compares and never
-/// fetches. The AWS plane's workers advertise `042825952740`; tbzl-boston's advertise
+/// fetches. The AWS plane's workers advertise `<AWS_ACCOUNT_ID>`; tbzl-boston's advertise
 /// `394050190195`. A profile carrying the old account names a platform NO WORKER SERVES, and
 /// the scheduler answers
 ///
 ///   FAILED_PRECONDITION: No workers exist for instance name prefix "" platform {…}
 ///
-/// which reads as a dead endpoint rather than as a one-token mismatch. `savvifi/aion` carried a
+/// which reads as a dead endpoint rather than as a one-token mismatch. `gnomon-sh/gnomon` carried a
 /// comment asserting the string would NOT change, written from the previous cutover, and that
 /// comment was wrong this time.
 #[test]
@@ -50,7 +50,7 @@ fn container_image_names_the_account_whose_workers_actually_serve() {
         "container-image must name the tbzl account whose workers serve this plane, got {img}"
     );
     assert!(
-        !img.contains("042825952740"),
+        !img.contains("123456789012"),
         "container-image still names the AWS plane's account; every action will fail to schedule"
     );
 }
@@ -75,7 +75,7 @@ fn the_platform_does_not_contradict_itself() {
 /// ⛔ `remote_local_fallback` MUST BE FALSE, OR A BROKEN PLANE GOES GREEN.
 ///
 /// With fallback on, an action the RBE rejects silently runs on the client and the build
-/// succeeds having proven nothing about the plane. Measured during this cutover: aion's own
+/// succeeds having proven nothing about the plane. Measured during this cutover: gnomon's own
 /// `.bazelrc` sets `--remote_local_fallback`, and only the workflow's explicit
 /// `--noremote_local_fallback` made two separate failures visible instead of slow.
 #[test]
@@ -92,7 +92,7 @@ fn local_fallback_is_off_so_a_broken_plane_cannot_pass() {
 /// GitHub holds a job whose `runs-on` matches no runner indefinitely rather than failing it, so
 /// a stale label reads as a slow build. tbzl-boston's set is `boston-linux-x64`; the AWS plane's
 /// is `tbzl-linux-x64`. This asserts the profile does not hand consumers the old one — which is
-/// precisely how `savvifi/aion` was stranded three times.
+/// precisely how `gnomon-sh/gnomon` was stranded three times.
 #[test]
 fn runner_label_is_this_planes_set_not_the_aws_one() {
     let p = boston();
@@ -143,14 +143,14 @@ fn jobs_is_sized_for_a_single_node_not_an_autoscaling_fleet() {
 /// ARC scale sets are ORG-SCOPED. One physical plane is served by three of them, verified against
 /// the live cluster:
 ///
-///   boston-linux-x64        -> github.com/savvifi
+///   boston-linux-x64        -> github.com/gnomon-sh
 ///   boston-linux-x64-fv     -> github.com/fastverk
 ///   boston-linux-x64-tbzl   -> github.com/tomato-bazel
 ///
 /// A repo whose `runs-on` names another org's set matches NO runner, and GitHub QUEUES THAT JOB
 /// FOREVER rather than failing it — so the mistake reads as a slow build and only surfaces when
 /// the old scale set is deleted. An inventory of nine repos pending migration prescribed
-/// `boston-linux-x64` for SEVEN of them, four of which are not savvifi repos.
+/// `boston-linux-x64` for SEVEN of them, four of which are not gnomon-sh repos.
 ///
 /// ⭐ THE TEST WALKS EVERY BOSTON PROFILE rather than checking one. The failure is a DISAGREEMENT
 /// between documents, so a per-document assertion cannot see it — which is exactly why it
@@ -166,7 +166,7 @@ fn runner_label_matches_the_orgs_scale_set() {
 
     let expected = |tenant: &str| -> Option<&'static str> {
         match tenant {
-            "savvifi" => Some("boston-linux-x64"),
+            "gnomon-sh" => Some("boston-linux-x64"),
             "fastverk" => Some("boston-linux-x64-fv"),
             "tomato-bazel" => Some("boston-linux-x64-tbzl"),
             _ => None,

@@ -41,7 +41,7 @@ branding:
 inputs:
   tenant:
     description: >-
-      Tenant slug, e.g. `savvifi`. ⛔ ASSERTED AGAINST THE FETCHED DOCUMENT, NOT USED TO FIND
+      Tenant slug, e.g. `gnomon-sh`. ⛔ ASSERTED AGAINST THE FETCHED DOCUMENT, NOT USED TO FIND
       IT. A `config-url` copied from another repo returns HTTP 200 and a perfectly valid
       profile — it is simply someone else's — and every other check in this Action passes on
       it, because nothing about it is malformed. This input is what makes that fatal.

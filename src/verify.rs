@@ -71,7 +71,7 @@ pub struct Context<'a> {
 /// The identity the caller believes it fetched.
 ///
 /// ⛔ THIS EXISTS BECAUSE `config-url` NAMES A DOCUMENT DIRECTLY. When the Action built a query
-/// string (`?tenant=savvifi&plane=…`), the server was the thing that resolved a name to a
+/// string (`?tenant=gnomon-sh&plane=…`), the server was the thing that resolved a name to a
 /// document, and a wrong name came back as a 404 — loud. Pointing at a URL instead moves that
 /// resolution to whoever wrote the URL, and a URL that resolves to the WRONG tenant's profile
 /// returns 200 with a perfectly valid document. Every downstream check then passes, because
@@ -458,8 +458,8 @@ fn token_claims(
 /// would prove agreement, and that costs a build. What IS checkable is whether the
 /// platform's own two statements agree — the properties it tells clients to send, and the
 /// platform it reports its workers advertise. Those are produced by different systems and
-/// have already drifted in production (`aion-ci` advertised account `491117466965` while the
-/// live `RbeCluster` and every real consumer used `042825952740`; nothing failed only because
+/// have already drifted in production (`gnomon-ci` advertised account `491117466965` while the
+/// live `RbeCluster` and every real consumer used `<AWS_ACCOUNT_ID>`; nothing failed only because
 /// that ConfigSet turned out to be dead). This check catches that class.
 fn platform_agreement(profile: &Profile) -> Vec<Finding> {
     let Some(ex) = &profile.facts.execution else {
@@ -514,9 +514,9 @@ fn platform_agreement(profile: &Profile) -> Vec<Finding> {
 }
 
 // ── V5 ────────────────────────────────────────────────────────────────────────────────────
-/// ⛔⛔ THE BUG THIS ACTION WAS WRITTEN FOR. `savvifi/aion`'s `build.yml` carried TWO endpoint
+/// ⛔⛔ THE BUG THIS ACTION WAS WRITTEN FOR. `gnomon-sh/gnomon`'s `build.yml` carried TWO endpoint
 /// configurations at once: workflow-level `env:` naming `rbe.fastverk.com` +
-/// `fastverk-id-aion`, and a job-level override naming `rbe.tbzl.dev` + `tbzl-id-build-plane`.
+/// `fastverk-id-gnomon`, and a job-level override naming `rbe.tbzl.dev` + `tbzl-id-build-plane`.
 /// The `build` job was correct; any job added to that workflow inherits the stale one, and
 /// that is exactly how one PR failed.
 ///
@@ -597,7 +597,7 @@ fn no_competing_bazelrc(profile: &Profile, ctx: &Context<'_>) -> Vec<Finding> {
             continue;
         }
         // ⛔ `--credential_helper` IS HOST-KEYED, AND TREATING IT AS A BARE FLAG WAS A FALSE
-        // POSITIVE THAT WOULD HAVE BLOCKED REAL CONSUMERS. `savvifi/expression` declares
+        // POSITIVE THAT WOULD HAVE BLOCKED REAL CONSUMERS. `gnomon-sh/expression` declares
         //
         //     common --credential_helper=github.com=%workspace%/tools/credhelper/gh-cred-helper.sh
         //     common --credential_helper=api.github.com=…
@@ -765,7 +765,7 @@ mod tests {
     fn a_valid_profile_for_another_tenant_is_fatal() {
         let p = Profile::parse(crate::protocol::SAMPLE.as_bytes()).unwrap();
         let ctx = Context {
-            expect: Expect { tenant: Some("not-savvifi".into()), ..Default::default() },
+            expect: Expect { tenant: Some("not-gnomon-sh".into()), ..Default::default() },
             ..Default::default()
         };
         let f = identity_matches_request(&p, &ctx);
@@ -905,7 +905,7 @@ mod phase_tests {
         let p = Profile::parse(crate::protocol::SAMPLE.as_bytes()).unwrap();
         let ctx = Context {
             // A wrong tenant is caught by a NON-credential check, so it must fire in resolve.
-            expect: Expect { tenant: Some("not-savvifi".into()), ..Default::default() },
+            expect: Expect { tenant: Some("not-gnomon-sh".into()), ..Default::default() },
             ..Default::default()
         };
         let codes: Vec<&str> = without_credentials(&p, &ctx).iter().map(|f| f.code).collect();
@@ -925,7 +925,7 @@ mod credential_helper_scope_tests {
         Profile::parse(crate::protocol::SAMPLE.as_bytes()).unwrap()
     }
 
-    /// ⛔ THE FALSE POSITIVE THAT WOULD HAVE BLOCKED savvifi/expression.
+    /// ⛔ THE FALSE POSITIVE THAT WOULD HAVE BLOCKED gnomon-sh/expression.
     ///
     /// Its .bazelrc registers helpers for `github.com` and `api.github.com` to fetch SOURCE.
     /// Bazel dispatches `--credential_helper` on the HOST, so those cannot collide with a helper

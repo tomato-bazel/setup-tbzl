@@ -2,7 +2,7 @@
 #
 # ⛔⛔ THE SECRET SCAN IS A REQUIRED CHECK, NOT ADVICE, AND THAT IS NOT OPTIONAL HERE.
 #
-# This repository is PUBLIC and must stay public: `savvifi/aion` is a different org from
+# This repository is PUBLIC and must stay public: `gnomon-sh/gnomon` is a different org from
 # `tomato-bazel`, and a private repo's Action cannot be consumed cross-org — the same wall
 # that forced `tbzl-profile` public. And within HOURS of `tbzl-profile` being made public, a
 # live BuildBuddy API key was committed into it, pasted out of a BEP fixture.
@@ -201,7 +201,7 @@ jobs:
             || { echo "::error::failed for the wrong reason; expected TBZL-TOKEN-MALFORMED"; exit 1; }
           [ ! -f "${RUNNER_TEMP}/out3/tbzl.bazelrc" ]
 
-      # ⛔⛔ THE aion BUG, END TO END. A stale RBE_ENDPOINT inherited from a workflow-level env
+      # ⛔⛔ THE gnomon BUG, END TO END. A stale RBE_ENDPOINT inherited from a workflow-level env
       # must stop the job, naming both values — fetching everything does not by itself remove a
       # second copy that a later step could read.
       - name: The Action fails loudly on a second endpoint in the environment

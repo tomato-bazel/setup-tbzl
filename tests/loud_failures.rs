@@ -90,7 +90,7 @@ const OLD_ENDPOINT: &str = "grpcs://rbe.fastverk.com:8980";
 const SCOPE: &str = "fastverk-api/rbe:build";
 const ISSUER: &str = "https://cognito-idp.us-east-1.amazonaws.com/us-east-1_RQcKMlCbB";
 const IMAGE: &str =
-    "docker://042825952740.dkr.ecr.us-east-1.amazonaws.com/tbzl-rbe-worker:act-22.04-libtinfo5-py3";
+    "docker://123456789012.dkr.ecr.us-east-1.amazonaws.com/tbzl-rbe-worker:act-22.04-libtinfo5-py3";
 
 struct Doc {
     endpoint: String,
@@ -116,7 +116,7 @@ impl Doc {
             r#"{{
               "protocol": "tbzl.buildconfig/v1",
               "config_version": "2026-08-05.1",
-              "tenant": "savvifi", "plane": "tbzl-build-plane",
+              "tenant": "gnomon-sh", "plane": "tbzl-build-plane",
               "facts": {{
                 "runner_label": "tbzl-linux-x64",
                 "execution": {{
@@ -370,8 +370,8 @@ fn an_expired_token_is_loud() {
 
 // ── 3. the exec property that queues forever ──────────────────────────────────────────────
 
-/// ⛔ THE DRIFT THAT ALREADY HAPPENED. The `aion-ci` ConfigSet advertised account
-/// `491117466965` while the live `RbeCluster` and every real consumer used `042825952740`.
+/// ⛔ THE DRIFT THAT ALREADY HAPPENED. The `gnomon-ci` ConfigSet advertised account
+/// `491117466965` while the live `RbeCluster` and every real consumer used `<AWS_ACCOUNT_ID>`.
 /// Nothing failed — only because that ConfigSet turned out to be dead. On a live path the
 /// same drift strands every action against an idle fleet with no error at all.
 #[test]
@@ -396,7 +396,7 @@ fn a_platform_that_disagrees_with_itself_is_loud() {
         .message;
     // ⭐ Both account ids must appear. A message that says "mismatch" without the two values
     // sends the reader back to the same two files this check exists to compare for them.
-    assert!(msg.contains("491117466965") && msg.contains("042825952740"), "{msg}");
+    assert!(msg.contains("491117466965") && msg.contains("123456789012"), "{msg}");
 }
 
 /// ⚠ A property present on one side and absent on the other is the same failure. Iterating
@@ -442,8 +442,8 @@ fn recommending_local_fallback_is_reported() {
 
 // ── 4. two configurations in one workflow ─────────────────────────────────────────────────
 
-/// ⛔⛔ THE LIVE BUG, VERBATIM. `savvifi/aion`'s `.github/workflows/build.yml` carries
-/// workflow-level `env:` naming `rbe.fastverk.com` + `fastverk-id-aion` AND a job-level
+/// ⛔⛔ THE LIVE BUG, VERBATIM. `gnomon-sh/gnomon`'s `.github/workflows/build.yml` carries
+/// workflow-level `env:` naming `rbe.fastverk.com` + `fastverk-id-gnomon` AND a job-level
 /// override naming `rbe.tbzl.dev` + `tbzl-id-build-plane`. The `build` job is correct; any
 /// job added to that workflow inherits the stale one. That is exactly how one PR failed.
 ///
@@ -463,7 +463,7 @@ fn a_second_endpoint_left_in_the_environment_is_loud() {
         ("RBE_ENDPOINT", OLD_ENDPOINT.to_string()),
         (
             "RBE_TOKEN_URL",
-            "https://fastverk-id-aion.auth.us-east-1.amazoncognito.com/oauth2/token".to_string(),
+            "https://fastverk-id-gnomon.auth.us-east-1.amazoncognito.com/oauth2/token".to_string(),
         ),
     ];
     let f = verify::all(&Doc::default().build(), &ctx(&helper, env));
@@ -479,7 +479,7 @@ fn a_second_endpoint_left_in_the_environment_is_loud() {
     // which two things disagree.
     let joined = shadows.iter().map(|x| x.message.clone()).collect::<String>();
     assert!(joined.contains("rbe.fastverk.com") && joined.contains("rbe.tbzl.dev"), "{joined}");
-    assert!(joined.contains("fastverk-id-aion") && joined.contains("tbzl-id-build-plane"));
+    assert!(joined.contains("fastverk-id-gnomon") && joined.contains("tbzl-id-build-plane"));
 }
 
 /// ⚠ A token-file variable for a host this plane does not use authenticates nothing. It is

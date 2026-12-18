@@ -68,8 +68,8 @@ mod tests {
             "FASTVERK_TOKEN_FILE_RBE_FASTVERK_COM"
         );
         assert_eq!(
-            token_value_var("gitlab.savvifi.com"),
-            "FASTVERK_TOKEN_GITLAB_SAVVIFI_COM"
+            token_value_var("gitlab.example.com"),
+            "FASTVERK_TOKEN_GITLAB_EXAMPLE_COM"
         );
     }
 

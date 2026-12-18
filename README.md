@@ -11,7 +11,7 @@ jobs:
       - uses: tomato-bazel/setup-tbzl@v1
         id: tbzl
         with:
-          tenant: savvifi
+          tenant: gnomon-sh
           config-url: https://github.com/tomato-bazel/setup-tbzl/releases/download/setuptbzl-fb750d3ddb01/tbzl-boston.json
       - run: bazel --bazelrc=${{ steps.tbzl.outputs.bazelrc }} build //...
 ```
@@ -49,9 +49,9 @@ them are silent when wrong:
 ⭐ Four of those produce the same two error strings, and one produces no error at
 all. Documentation cannot fix a value whose wrongness is unobservable.
 
-**The live proof.** `savvifi/aion`'s `.github/workflows/build.yml` carries **two
+**The live proof.** `gnomon-sh/gnomon`'s `.github/workflows/build.yml` carries **two
 endpoint configurations at once** — workflow-level `env:` naming
-`rbe.fastverk.com` + `fastverk-id-aion`, and a job-level override naming
+`rbe.fastverk.com` + `fastverk-id-gnomon`, and a job-level override naming
 `rbe.tbzl.dev` + `tbzl-id-build-plane`. The `build` job is correct. **Any job
 someone adds inherits the stale one.**
 
@@ -128,7 +128,7 @@ behind. Tags are not branch-protected, and a release *is* a tag.
 
 ### 3. Public repo, real secret gate
 
-This repository is public because `savvifi/aion` is a **different org** and a
+This repository is public because `gnomon-sh/gnomon` is a **different org** and a
 private repo's Action cannot be consumed cross-org.
 
 ⛔⛔ And a live BuildBuddy API key was committed into `tomato-bazel/tbzl-profile`
@@ -209,7 +209,7 @@ is destroyed the first time anyone runs `bazel clean --expunge`.
 `--output_user_root` is a **startup** option — it must precede the verb. So is
 `--bazelrc`. Merely *serving* these values would still leave every workflow
 threading a flag through every call site, and the `bazel query` in some later step
-is exactly the one that gets forgotten. Before this, aion carried the same wrapper
+is exactly the one that gets forgotten. Before this, gnomon carried the same wrapper
 function in **three** steps of one file, and a second workflow was missing it
 entirely.
 
@@ -327,7 +327,7 @@ Stated plainly, because a half-known gap is worse than a known one.
    `tbzl-control-plane`'s projection bundle into these documents. Today they are
    hand-maintained fixtures, which is honest for two planes and does not scale to
    per-tenant profiles.
-2. **No consumer is wired up.** `savvifi/aion` still carries its two endpoint
+2. **No consumer is wired up.** `gnomon-sh/gnomon` still carries its two endpoint
    configurations. Cutting it over is a separate change.
 3. **Exec-property agreement is only checked between the platform's own two
    statements.** A client cannot observe what a fleet advertises; only submitting
