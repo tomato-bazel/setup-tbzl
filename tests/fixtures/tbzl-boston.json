@@ -14,7 +14,7 @@
   ],
   "protocol": "tbzl.buildconfig/v1",
   "config_version": "2026-08-19.1",
-  "tenant": "savvifi",
+  "tenant": "gnomon-sh",
   "plane": "tbzl-boston",
   "facts": {
     "runner_label": "boston-linux-x64",

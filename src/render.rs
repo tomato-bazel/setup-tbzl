@@ -322,7 +322,7 @@ mod tests {
     const FULL: &str = r#"{
       "protocol": "tbzl.buildconfig/v1",
       "config_version": "2026-08-05.1",
-      "tenant": "savvifi", "plane": "tbzl-build-plane",
+      "tenant": "gnomon-sh", "plane": "tbzl-build-plane",
       "facts": {
         "runner_label": "tbzl-linux-x64",
         "execution": {

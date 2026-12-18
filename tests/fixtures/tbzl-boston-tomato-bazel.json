@@ -2,12 +2,12 @@
   "_comment": [
     "A `tbzl.buildconfig/v1` document for tbzl-boston, tenant `tomato-bazel`.",
     "\u26d4 ONE PROFILE PER TENANT, AND runner_label IS WHY. ARC scale sets are ORG-SCOPED: the",
-    "same physical plane is served by three of them \u2014 boston-linux-x64 (savvifi),",
+    "same physical plane is served by three of them \u2014 boston-linux-x64 (gnomon-sh),",
     "boston-linux-x64-tbzl (tomato-bazel), boston-linux-x64-fv (fastverk). A repo whose",
     "`runs-on` names another org's set matches NO runner, and GitHub QUEUES THAT JOB FOREVER",
     "rather than failing it \u2014 so the mistake reads as a slow build and only surfaces when the",
     "old scale set is deleted. Verified against the live cluster, not inferred.",
-    "\u2b50 Everything else is IDENTICAL to the savvifi profile by construction: same endpoint,",
+    "\u2b50 Everything else is IDENTICAL to the gnomon-sh profile by construction: same endpoint,",
     "same auth, same exec properties \u2014 it is one plane. Only the label differs, because only",
     "the admission path is per-org.",
     "\u26a0 SCRUBBED AND NON-EXECUTABLE: coordinates for minting a credential, never a credential."

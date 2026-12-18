@@ -11,7 +11,7 @@
   ],
   "protocol": "tbzl.buildconfig/v1",
   "config_version": "2026-08-05.1",
-  "tenant": "savvifi",
+  "tenant": "gnomon-sh",
   "plane": "tbzl-build-plane",
   "facts": {
     "runner_label": "tbzl-linux-x64",
@@ -43,6 +43,6 @@
     "remote_timeout_seconds": 3600,
     "remote_download": "toplevel",
     "remote_local_fallback": false,
-    "basis": "analytic/2026-08-05.1 — jobs raised 64→200: concurrency sat at exactly 64 for a majority of busy wall on a ~4h aion build while the fleet had slots free, so --jobs was binding. remote_max_connections=200 from 6.3 MB/s measured per stream, flat across 4 concurrent streams (latency 0.46 ms), where input fetch dominated action time."
+    "basis": "analytic/2026-08-05.1 — jobs raised 64→200: concurrency sat at exactly 64 for a majority of busy wall on a ~4h gnomon build while the fleet had slots free, so --jobs was binding. remote_max_connections=200 from 6.3 MB/s measured per stream, flat across 4 concurrent streams (latency 0.46 ms), where input fetch dominated action time."
   }
 }

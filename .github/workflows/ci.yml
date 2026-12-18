@@ -201,7 +201,7 @@ jobs:
             || { echo "::error::failed for the wrong reason; expected TBZL-TOKEN-MALFORMED"; exit 1; }
           [ ! -f "${RUNNER_TEMP}/out3/tbzl.bazelrc" ]
 
-      # ⛔⛔ THE aion BUG, END TO END. A stale RBE_ENDPOINT inherited from a workflow-level env
+      # ⛔⛔ THE gnomon BUG, END TO END. A stale RBE_ENDPOINT inherited from a workflow-level env
       # must stop the job, naming both values — fetching everything does not by itself remove a
       # second copy that a later step could read.
       - name: The Action fails loudly on a second endpoint in the environment

@@ -2,7 +2,7 @@
 #
 # ⛔ THE NO-AUTH PART IS THE WHOLE DESIGN. The first consumer is `gnomon-sh/gnomon` — a DIFFERENT
 # ORG. A private release asset would need a cross-org token in every consumer workflow, and
-# the savvifi PATs were deleted on 2026-08-04. Making the repo public removed the credential
+# the cross-org PATs were deleted on 2026-08-04. Making the repo public removed the credential
 # instead of managing it. If this repo is ever made private, every consumer breaks at the
 # download step in `action.yml`, not at build time.
 #

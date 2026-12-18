@@ -11,7 +11,7 @@ jobs:
       - uses: tomato-bazel/setup-tbzl@v1
         id: tbzl
         with:
-          tenant: savvifi
+          tenant: gnomon-sh
           config-url: https://github.com/tomato-bazel/setup-tbzl/releases/download/setuptbzl-fb750d3ddb01/tbzl-boston.json
       - run: bazel --bazelrc=${{ steps.tbzl.outputs.bazelrc }} build //...
 ```
@@ -51,7 +51,7 @@ all. Documentation cannot fix a value whose wrongness is unobservable.
 
 **The live proof.** `gnomon-sh/gnomon`'s `.github/workflows/build.yml` carries **two
 endpoint configurations at once** — workflow-level `env:` naming
-`rbe.fastverk.com` + `fastverk-id-aion`, and a job-level override naming
+`rbe.fastverk.com` + `fastverk-id-gnomon`, and a job-level override naming
 `rbe.tbzl.dev` + `tbzl-id-build-plane`. The `build` job is correct. **Any job
 someone adds inherits the stale one.**
 
@@ -209,7 +209,7 @@ is destroyed the first time anyone runs `bazel clean --expunge`.
 `--output_user_root` is a **startup** option — it must precede the verb. So is
 `--bazelrc`. Merely *serving* these values would still leave every workflow
 threading a flag through every call site, and the `bazel query` in some later step
-is exactly the one that gets forgotten. Before this, aion carried the same wrapper
+is exactly the one that gets forgotten. Before this, gnomon carried the same wrapper
 function in **three** steps of one file, and a second workflow was missing it
 entirely.
 
