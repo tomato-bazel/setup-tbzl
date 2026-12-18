@@ -90,7 +90,7 @@ const OLD_ENDPOINT: &str = "grpcs://rbe.fastverk.com:8980";
 const SCOPE: &str = "fastverk-api/rbe:build";
 const ISSUER: &str = "https://cognito-idp.us-east-1.amazonaws.com/us-east-1_RQcKMlCbB";
 const IMAGE: &str =
-    "docker://042825952740.dkr.ecr.us-east-1.amazonaws.com/tbzl-rbe-worker:act-22.04-libtinfo5-py3";
+    "docker://123456789012.dkr.ecr.us-east-1.amazonaws.com/tbzl-rbe-worker:act-22.04-libtinfo5-py3";
 
 struct Doc {
     endpoint: String,
@@ -371,7 +371,7 @@ fn an_expired_token_is_loud() {
 // ── 3. the exec property that queues forever ──────────────────────────────────────────────
 
 /// ⛔ THE DRIFT THAT ALREADY HAPPENED. The `aion-ci` ConfigSet advertised account
-/// `491117466965` while the live `RbeCluster` and every real consumer used `042825952740`.
+/// `491117466965` while the live `RbeCluster` and every real consumer used `<AWS_ACCOUNT_ID>`.
 /// Nothing failed — only because that ConfigSet turned out to be dead. On a live path the
 /// same drift strands every action against an idle fleet with no error at all.
 #[test]
@@ -396,7 +396,7 @@ fn a_platform_that_disagrees_with_itself_is_loud() {
         .message;
     // ⭐ Both account ids must appear. A message that says "mismatch" without the two values
     // sends the reader back to the same two files this check exists to compare for them.
-    assert!(msg.contains("491117466965") && msg.contains("042825952740"), "{msg}");
+    assert!(msg.contains("491117466965") && msg.contains("123456789012"), "{msg}");
 }
 
 /// ⚠ A property present on one side and absent on the other is the same failure. Iterating

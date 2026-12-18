@@ -459,7 +459,7 @@ fn token_claims(
 /// platform's own two statements agree — the properties it tells clients to send, and the
 /// platform it reports its workers advertise. Those are produced by different systems and
 /// have already drifted in production (`aion-ci` advertised account `491117466965` while the
-/// live `RbeCluster` and every real consumer used `042825952740`; nothing failed only because
+/// live `RbeCluster` and every real consumer used `<AWS_ACCOUNT_ID>`; nothing failed only because
 /// that ConfigSet turned out to be dead). This check catches that class.
 fn platform_agreement(profile: &Profile) -> Vec<Finding> {
     let Some(ex) = &profile.facts.execution else {

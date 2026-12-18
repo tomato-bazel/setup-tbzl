@@ -7,7 +7,7 @@
     "--announce_rc and attached to build records, so anything secret here would be secret",
     "in all three.",
     "⛔ The exec-property container-image is an opaque ROUTING TOKEN the scheduler",
-    "string-compares and NEVER fetches. It is 394050190195 here and 042825952740 on the AWS",
+    "string-compares and NEVER fetches. It is 394050190195 here and <AWS_ACCOUNT_ID> on the AWS",
     "plane, and that difference is REAL: it changed with this cutover, unlike the previous",
     "one. Pointing at the wrong account names a platform NO WORKER SERVES, and the scheduler",
     "rejects with 'No workers exist for instance name prefix' — which reads as a dead plane."

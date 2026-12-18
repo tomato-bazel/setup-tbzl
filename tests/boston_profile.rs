@@ -28,7 +28,7 @@ fn boston() -> tbzl_setup::protocol::Profile {
 /// ⛔ THE ACCOUNT IN `container-image` CHANGED WITH THIS CUTOVER, UNLIKE THE PREVIOUS ONE.
 ///
 /// The exec property is an opaque routing token the scheduler string-compares and never
-/// fetches. The AWS plane's workers advertise `042825952740`; tbzl-boston's advertise
+/// fetches. The AWS plane's workers advertise `<AWS_ACCOUNT_ID>`; tbzl-boston's advertise
 /// `394050190195`. A profile carrying the old account names a platform NO WORKER SERVES, and
 /// the scheduler answers
 ///
@@ -50,7 +50,7 @@ fn container_image_names_the_account_whose_workers_actually_serve() {
         "container-image must name the tbzl account whose workers serve this plane, got {img}"
     );
     assert!(
-        !img.contains("042825952740"),
+        !img.contains("123456789012"),
         "container-image still names the AWS plane's account; every action will fail to schedule"
     );
 }

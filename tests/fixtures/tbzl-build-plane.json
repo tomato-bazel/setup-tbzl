@@ -20,11 +20,11 @@
       "instance_name": "",
       "exec_properties": {
         "OSFamily": "linux",
-        "container-image": "docker://042825952740.dkr.ecr.us-east-1.amazonaws.com/tbzl-rbe-worker:act-22.04-libtinfo5-py3"
+        "container-image": "docker://123456789012.dkr.ecr.us-east-1.amazonaws.com/tbzl-rbe-worker:act-22.04-libtinfo5-py3"
       },
       "advertised_platform": {
         "OSFamily": "linux",
-        "container-image": "docker://042825952740.dkr.ecr.us-east-1.amazonaws.com/tbzl-rbe-worker:act-22.04-libtinfo5-py3"
+        "container-image": "docker://123456789012.dkr.ecr.us-east-1.amazonaws.com/tbzl-rbe-worker:act-22.04-libtinfo5-py3"
       }
     },
     "cache": {

@@ -155,7 +155,7 @@ pub struct Execution {
     /// platform's workers SAY they serve. They are produced by different systems and have
     /// already drifted in production: the `aion-ci` ConfigSet advertised account
     /// `491117466965` while the live `RbeCluster` and every real consumer used
-    /// `042825952740`. Nothing failed, because the ConfigSet was dead — but the same drift
+    /// `<AWS_ACCOUNT_ID>`. Nothing failed, because the ConfigSet was dead — but the same drift
     /// on a live path strands every action.
     ///
     /// The Action compares them and refuses to run if they disagree. That converts a
