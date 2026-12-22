@@ -111,14 +111,15 @@ inputs:
   cred-helper-version:
     description: >-
       Immutable `tomato-bazel/cred-helper` release tag.
-      ⛔ NOT OLDER THAN THE DEFAULT. This Action exports `TBZL_TOKEN_FILE_<HOST>` and
-      `TBZL_CRED_REQUIRE`. Every helper release up to `credhelper-b7a4935d982e` reads the
-      former `FASTVERK_*` names, finds nothing under them, and answers anonymously — which
-      the credential probe reports as TBZL-CRED-ANON before any build starts.
+      ⛔ NOT OLDER THAN THE DEFAULT, which is the first release to read the `TBZL_*` names.
+      This Action exports `TBZL_TOKEN_FILE_<HOST>` and `TBZL_CRED_REQUIRE`. Every helper
+      release up to `credhelper-b7a4935d982e` reads the former `FASTVERK_*` names, finds
+      nothing under them, and answers anonymously — which the credential probe reports as
+      TBZL-CRED-ANON before any build starts.
       ⛔ NOT `credhelper-latest` either: a rolling tag's bytes change under a pinned Action,
       and its checksum file with them.
     required: false
-    default: "credhelper-782958de5ee6"
+    default: "credhelper-ed57acdab62e"
   allow-repo-bazelrc:
     description: >-
       Permit the repository's own .bazelrc to declare remote-execution flags alongside the
