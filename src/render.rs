@@ -167,7 +167,7 @@ pub fn render(profile: &Profile, token_file: &str, cred_helper: &str) -> Rendere
     //
     // `tomato-bazel/cred-helper` fails open: a miss yields `{"headers":{}}` and exit 0, so
     // Bazel sends no Authorization header and the far end answers UNAUTHENTICATED — a symptom
-    // that names the endpoint rather than the credential. `FASTVERK_CRED_REQUIRE` turns a miss
+    // that names the endpoint rather than the credential. `TBZL_CRED_REQUIRE` turns a miss
     // into a non-zero exit FOR THESE HOSTS ONLY, which is safe precisely because anonymous is
     // a legitimate answer for a host nobody nominated and never for one somebody did.
     //
@@ -175,13 +175,14 @@ pub fn render(profile: &Profile, token_file: &str, cred_helper: &str) -> Rendere
     // token variable: the list of hosts that must authenticate cannot disagree with the list
     // of endpoints, because it IS that list.
     //
-    // ⚠ HARMLESS ON AN OLDER HELPER. A binary predating the feature ignores the variable and
-    // keeps failing open — at which point `verify::credential_round_trip` is still the check
-    // that catches it. Defence in depth, in that order: the probe catches it before the build,
-    // this catches it during one.
+    // ⚠ HARMLESS ON AN OLDER HELPER. A binary predating the feature — or predating the
+    // variable's rename from `FASTVERK_CRED_REQUIRE` — ignores the variable and keeps failing
+    // open, at which point `verify::credential_round_trip` is still the check that catches it.
+    // Defence in depth, in that order: the probe catches it before the build, this catches it
+    // during one.
     let hosts = profile.credential_hosts();
     if !hosts.is_empty() {
-        env.push(("FASTVERK_CRED_REQUIRE".into(), hosts.join(",")));
+        env.push(("TBZL_CRED_REQUIRE".into(), hosts.join(",")));
     }
     // ⭐⭐ THE TWO AUTH VALUES THE PLATFORM ALREADY KNOWS AND USED TO KEEP TO ITSELF.
     //
@@ -343,7 +344,7 @@ mod tests {
             .contains("common --credential_helper=rbe.tbzl.dev=/tmp/cred-helper"));
         assert!(r
             .env
-            .contains(&("FASTVERK_TOKEN_FILE_RBE_TBZL_DEV".into(), "/tmp/tok".into())));
+            .contains(&("TBZL_TOKEN_FILE_RBE_TBZL_DEV".into(), "/tmp/tok".into())));
     }
 
     /// ⛔ The mask must be stated, not omitted — an absent flag leaves a repo-level
@@ -374,7 +375,7 @@ mod tests {
         let r = render(&profile(FULL), "/tmp/tok", "/h");
         assert!(r
             .env
-            .contains(&("FASTVERK_CRED_REQUIRE".into(), "rbe.tbzl.dev".into())));
+            .contains(&("TBZL_CRED_REQUIRE".into(), "rbe.tbzl.dev".into())));
     }
 
     #[test]
@@ -401,7 +402,7 @@ mod tests {
         assert!(r.bazelrc.contains("SERVES CACHE ONLY"));
         assert!(r
             .env
-            .contains(&("FASTVERK_TOKEN_FILE_CACHE_TBZL_DEV".into(), "/t".into())));
+            .contains(&("TBZL_TOKEN_FILE_CACHE_TBZL_DEV".into(), "/t".into())));
     }
 }
 

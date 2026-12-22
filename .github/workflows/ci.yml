@@ -152,7 +152,7 @@ jobs:
           [ "$1" = "get" ] || { printf '{"headers":{}}\n'; exit 0; }
           body=$(cat)
           host=$(printf '%s' "$body" | sed -n 's|.*"uri":"[a-z]*://\([^/"]*\).*|\1|p' | sed 's/:[0-9]*$//')
-          key="FASTVERK_TOKEN_FILE_$(printf '%s' "$host" | tr '[:lower:]' '[:upper:]' | tr -c 'A-Z0-9' '_')"
+          key="TBZL_TOKEN_FILE_$(printf '%s' "$host" | tr '[:lower:]' '[:upper:]' | tr -c 'A-Z0-9' '_')"
           path=$(eval printf '%s' "\"\${$key:-}\"")
           [ -n "$path" ] && [ -s "$path" ] || { printf '{"headers":{}}\n'; exit 0; }
           printf '{"headers":{"Authorization":["Bearer %s"]}}\n' "$(cat "$path")"
@@ -240,6 +240,69 @@ jobs:
           grep -q 'credential_helper=rbe.tbzl.dev=' "${RUNNER_TEMP}/out2/tbzl.bazelrc"
           grep -q 'remote_executor=grpcs://rbe.tbzl.dev:8980' "${RUNNER_TEMP}/out2/tbzl.bazelrc"
           ! grep -q 'fastverk.com' "${RUNNER_TEMP}/out2/tbzl.bazelrc"
+
+      # ⛔⛔ EVERY STEP ABOVE TALKS TO A SHELL SCRIPT THAT IMITATES THE CREDENTIAL HELPER. They
+      # prove this binary agrees with the imitation — and the imitation is written in this
+      # file, by whoever wrote the binary. The variable the helper looks up is a contract
+      # between two repositories with no schema: `src/hostkey.rs` derives it here,
+      # `credresolve/src/connections.rs` derives it in tomato-bazel/cred-helper, and a
+      # one-byte disagreement is a variable nobody reads, which the helper answers with
+      # `{"headers":{}}` and exit 0.
+      #
+      # ⭐ So this runs the ACTION — `uses: ./`, the manifest a consumer loads — and lets it
+      # install the helper release that `cred-helper-version` pins, checksum and all. The
+      # only thing not from a release is the setup binary (TBZL_SETUP_BIN, built above).
+      # When the variables were renamed from FASTVERK_* to TBZL_*, this is the step that
+      # says whether the pinned helper was renamed too.
+      #
+      # ⚠ LAST IN THE JOB, DELIBERATELY: the Action installs to ${RUNNER_TEMP}/cred-helper,
+      # the path the imitation above was written to.
+      - name: The Action configures against the REAL pinned credential helper
+        id: pair
+        uses: ./
+        with:
+          tenant: gnomon-sh
+          config-url: file://${{ github.workspace }}/tests/fixtures/tbzl-build-plane.json
+          token-file: ${{ runner.temp }}/good-tok
+          skip-reachability: "true"
+
+      - name: The pinned helper answers under the environment the Action left behind
+        env:
+          BAZELRC: ${{ steps.pair.outputs.bazelrc }}
+        run: |
+          set -euo pipefail
+          helper="${RUNNER_TEMP}/cred-helper"
+          # The release binary, not the imitation that used to be at this path.
+          file "$helper" | grep -q 'ELF 64-bit' \
+            || { echo "::error::${helper} is not the released helper: $(file "$helper")"; exit 1; }
+          grep -q "credential_helper=rbe.tbzl.dev=${helper}" "$BAZELRC" \
+            || { echo "::error::the generated bazelrc does not point rbe.tbzl.dev at the installed helper"; exit 1; }
+
+          # The variable is read back from the environment rather than typed here, so this
+          # step cannot agree with the binary by sharing its spelling.
+          var=$(env | sed -n 's/^\(TBZL_TOKEN_FILE_[A-Z0-9_]*\)=.*/\1/p')
+          [ "$(printf '%s\n' "$var" | grep -c .)" -eq 1 ] \
+            || { echo "::error::expected the Action to export exactly one TBZL_TOKEN_FILE_* variable, found: '${var}'"; exit 1; }
+          echo "::notice::the Action exported ${var} and TBZL_CRED_REQUIRE=${TBZL_CRED_REQUIRE:-<unset>}"
+
+          # What Bazel does for every request to the endpoint, in this job's environment.
+          # ⚠ The answer carries the token, so it is tested and never printed.
+          answer=$(printf '{"uri":"https://rbe.tbzl.dev/"}' | "$helper" get)
+          grep -q '"Authorization":\["Bearer ' <<<"$answer" \
+            || { echo "::error::the pinned helper returned no Authorization header for rbe.tbzl.dev under ${var}"; exit 1; }
+
+          # ⚠ NEGATIVE CONTROL, and the second half of the contract: with no token behind the
+          # variable, a helper that reads TBZL_CRED_REQUIRE must REFUSE rather than answer
+          # anonymously. Exit 0 here means the helper never saw the list.
+          set +e
+          printf '{"uri":"https://rbe.tbzl.dev/"}' \
+            | env "${var}=${RUNNER_TEMP}/never-written" "$helper" get >/dev/null 2>"${RUNNER_TEMP}/require.log"
+          rc=$?
+          set -e
+          cat "${RUNNER_TEMP}/require.log"
+          [ "$rc" -ne 0 ] \
+            || { echo "::error::the pinned helper answered for rbe.tbzl.dev with NO token — it is not reading TBZL_CRED_REQUIRE"; exit 1; }
+          echo "::notice::the pinned helper serves the token under ${var} and refuses without it"
 
   # ⛔ THE RELEASE BUILD, ON THE RELEASE'S RUNNER, BEFORE THE MERGE THAT RUNS THE RELEASE.
   #

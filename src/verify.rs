@@ -565,7 +565,7 @@ fn no_shadow_config(profile: &Profile, ctx: &Context<'_>) -> Vec<Finding> {
         .map(|h| hostkey::token_file_var(h))
         .collect();
     for (k, _) in &ctx.env {
-        if k.starts_with("FASTVERK_TOKEN_FILE_") && !ours.contains(k) {
+        if k.starts_with("TBZL_TOKEN_FILE_") && !ours.contains(k) {
             out.push(Finding::warn(
                 "TBZL-SHADOW-CRED",
                 format!(

@@ -4,7 +4,7 @@
 //! TELL YOU.
 //!
 //! `cred-helper` self-routes off the request URI: it uppercases the host, replaces every
-//! non-alphanumeric byte with `_`, and looks up `FASTVERK_TOKEN_FILE_<that>`. A well-formed
+//! non-alphanumeric byte with `_`, and looks up `TBZL_TOKEN_FILE_<that>`. A well-formed
 //! request for a host it has no variable for returns `{"headers":{}}` and exit 0 — so Bazel
 //! sends NO Authorization header at all and the RBE answers `UNAUTHENTICATED`, which reads as
 //! a broken endpoint or a bad token. Measured on the first cutover attempt: 97 of 97 targets
@@ -20,24 +20,30 @@
 //! connections.rs). Two independent implementations of one derivation is how they drift; the
 //! helper itself already carries two copies (`credresolve` and `oidc`) with no shared test.
 //! `same_shape_as_cred_helper` below pins the cases that matter.
+//!
+//! ⚠ THE PREFIX IS HALF OF THAT CONTRACT. The variables were `FASTVERK_TOKEN_FILE_<HOST>` and
+//! `FASTVERK_TOKEN_<HOST>` until both repositories moved to `TBZL_` in the same step; a helper
+//! released before that reads the old names and answers anonymously for the new ones. A unit
+//! test here cannot see the other repository, so `.github/workflows/ci.yml` runs the Action
+//! against the helper release `action.yml` pins and asks that binary for the header.
 
-/// `rbe.tbzl.dev` -> `FASTVERK_TOKEN_FILE_RBE_TBZL_DEV`.
+/// `rbe.tbzl.dev` -> `TBZL_TOKEN_FILE_RBE_TBZL_DEV`.
 ///
 /// ⚠ EVERY non-`[A-Za-z0-9]` byte becomes `_`, not just dots and dashes. `[::1]` therefore
 /// becomes `___1_` — brackets and colons all collapse. That is the helper's behavior, and
 /// matching it matters more than being tidy.
 pub fn token_file_var(host: &str) -> String {
-    format!("FASTVERK_TOKEN_FILE_{}", sanitize(host))
+    format!("TBZL_TOKEN_FILE_{}", sanitize(host))
 }
 
-/// `rbe.tbzl.dev` -> `FASTVERK_TOKEN_RBE_TBZL_DEV` — the value-carrying variant.
+/// `rbe.tbzl.dev` -> `TBZL_TOKEN_RBE_TBZL_DEV` — the value-carrying variant.
 ///
 /// ⚠ Not what CI should use: a static value freezes the token at build start, and a build
 /// that outlives the ~1h TTL dies `UNAUTHENTICATED` partway through. That took one repo's
 /// main branch to 1 green in 25. Present because `verify` warns when it is set alongside the
 /// file form, where it would shadow it.
 pub fn token_value_var(host: &str) -> String {
-    format!("FASTVERK_TOKEN_{}", sanitize(host))
+    format!("TBZL_TOKEN_{}", sanitize(host))
 }
 
 fn sanitize(host: &str) -> String {
@@ -61,15 +67,15 @@ mod tests {
     fn same_shape_as_cred_helper() {
         assert_eq!(
             token_file_var("rbe.tbzl.dev"),
-            "FASTVERK_TOKEN_FILE_RBE_TBZL_DEV"
+            "TBZL_TOKEN_FILE_RBE_TBZL_DEV"
         );
         assert_eq!(
             token_file_var("rbe.fastverk.com"),
-            "FASTVERK_TOKEN_FILE_RBE_FASTVERK_COM"
+            "TBZL_TOKEN_FILE_RBE_FASTVERK_COM"
         );
         assert_eq!(
             token_value_var("gitlab.example.com"),
-            "FASTVERK_TOKEN_GITLAB_EXAMPLE_COM"
+            "TBZL_TOKEN_GITLAB_EXAMPLE_COM"
         );
     }
 
