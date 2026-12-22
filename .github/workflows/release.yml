@@ -6,7 +6,7 @@
 # instead of managing it. If this repo is ever made private, every consumer breaks at the
 # download step in `action.yml`, not at build time.
 #
-# ⭐ ONE MACOS JOB PRODUCES EVERY ARTIFACT. macos-14 builds darwin/arm64 natively and the two
+# ⭐ ONE MACOS JOB PRODUCES EVERY ARTIFACT. It builds darwin/arm64 natively and the two
 # Linux targets via zig cross-compile, so all three come from the same commit. Two jobs could
 # disagree about which commit they built, and nothing downstream would notice.
 #
@@ -60,7 +60,18 @@ concurrency:
 
 jobs:
   publish:
-    runs-on: macos-14
+    # ⛔ THIS WAS `macos-14`, AND GITHUB RETIRED THAT IMAGE ON 2026-11-02. A job naming a retired
+    # image is CANCELLED in about a second, with no steps and no log — the reason is only an
+    # annotation ("The configuration 'macos-14-arm64-us-default' is not supported"). The merge
+    # of 2026-12-18 therefore published nothing and moved no tag, and ci.yml stayed green
+    # because it runs on Linux.
+    #
+    # ⭐ ci.yml now runs tools/release/build.sh on THIS label for every pull request, so the
+    # next retirement fails a pull request instead of a release. Keep the two labels in step.
+    #
+    # ⚠ The image no longer decides which macOS the darwin binary is built for:
+    # `--macos_minimum_os` in .bazelrc does, and build.sh reads it back out of the binary.
+    runs-on: macos-15
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0
       - uses: bazel-contrib/setup-bazel@663f88d97adf17db2523a5b385d9407a562e5551  # 0.13.0
@@ -73,48 +84,11 @@ jobs:
       - name: Test
         run: bazel test //... --config=ci --keep_going
 
+      # ⭐ THE BUILD AND ITS CHECKS LIVE IN A SCRIPT THAT ci.yml ALSO RUNS, on this same runner
+      # label, for every pull request. This job can only be watched after a merge, and a merge
+      # moves `v1` — so the half of it that can be exercised beforehand is.
       - name: Build every artifact
-        run: |
-          set -euo pipefail
-          bazel build //:tbzl-setup
-          cp bazel-bin/tbzl-setup tbzl-setup-darwin-arm64
-
-          bazel build --platforms=//tools/platforms:linux_amd64 //:tbzl-setup
-          cp bazel-bin/tbzl-setup tbzl-setup-linux-amd64
-
-          # ⚠ Built although nothing consumes it yet. `tomato-bazel/cred-helper` publishes NO
-          # linux-arm64 asset, so an arm64 runner has a setup binary and no credential helper
-          # — `action.yml` fails loudly on that rather than probing with nothing.
-          bazel build --platforms=//tools/platforms:linux_arm64 //:tbzl-setup
-          cp bazel-bin/tbzl-setup tbzl-setup-linux-arm64
-
-          chmod 0755 tbzl-setup-*
-
-          # ⛔ ASSERT THE CROSS-COMPILE ACTUALLY CROSSED. A zig toolchain that silently fell
-          # back to the host would publish a darwin binary under the linux-amd64 NAME. It
-          # installs fine and fails at exec with "cannot execute binary file", which reads as
-          # a corrupt download.
-          file tbzl-setup-linux-amd64 | grep -q 'ELF 64-bit.*x86-64' \
-            || { echo "::error::linux-amd64 artifact is not an x86-64 ELF"; exit 1; }
-          file tbzl-setup-linux-arm64 | grep -q 'ELF 64-bit.*ARM aarch64' \
-            || { echo "::error::linux-arm64 artifact is not an aarch64 ELF"; exit 1; }
-          file tbzl-setup-darwin-arm64 | grep -q 'Mach-O.*arm64' \
-            || { echo "::error::darwin artifact is not an arm64 Mach-O"; exit 1; }
-
-          # ⭐ THE BUILD PROFILES SHIP AS RELEASE ASSETS, WHICH IS THE WHOLE DELIVERY
-          # MECHANISM. docs/autoconfigure.md is explicit that the profile must NOT be a
-          # service: `setup-tbzl` fails loud by design, so a config service being down would
-          # not degrade builds — it would STOP EVERY BUILD ON THE PLANE. A profile is a small
-          # immutable per-version document; it is an ARTEFACT, not a query.
-          #
-          # ⛔ AND SERVING IT FROM `main` WOULD BE WORSE THAN A SERVICE. A raw.githubusercontent
-          # URL on a branch is MUTABLE: editing the file silently changes every consumer's
-          # build flags with no version to attribute the change to, which is exactly the
-          # "versioned, not per-build adaptive" constraint that document sets. Pinned to an
-          # immutable tag, a recommendation change is a deliberate bump.
-          cp tests/fixtures/tbzl-*.json .
-          shasum -a 256 tbzl-setup-* tbzl-*.json > tbzl-setup-sha256.txt
-          cat tbzl-setup-sha256.txt
+        run: bash tools/release/build.sh
 
       - name: Publish rolling prerelease
         env:
@@ -214,7 +188,7 @@ jobs:
           if [ "$current" = "$TAG" ]; then
             echo "::notice::action.yml already pins ${TAG}"
           else
-            # ⛔ NO `sed -i`. THIS JOB RUNS ON macos-14, BECAUSE IT BUILDS THE DARWIN BINARY
+            # ⛔ NO `sed -i`. THIS JOB RUNS ON macOS, BECAUSE IT BUILDS THE DARWIN BINARY
             # NATIVELY — and BSD sed's `-i` REQUIRES a backup-extension argument where GNU's
             # forbids one. The GNU spelling therefore read the script as the extension and the
             # filename as the script:
@@ -248,7 +222,7 @@ jobs:
           probe="${RUNNER_TEMP}/probe"
           curl -sSL --fail-with-body --retry 3 -o "$probe" \
             "https://github.com/tomato-bazel/setup-tbzl/releases/download/${TAG}/tbzl-setup-linux-amd64"
-          # ⚠ Cannot exec a linux binary on macos-14, so this asserts the ASSET EXISTS and is the
+          # ⚠ Cannot exec a linux binary on macOS, so this asserts the ASSET EXISTS and is the
           # right architecture. The flag-level check runs in ci.yml against a native build.
           file "$probe" | grep -q 'ELF 64-bit.*x86-64' \
             || { echo "::error::${TAG} does not publish a usable linux-amd64 asset — refusing to move v1"; exit 1; }

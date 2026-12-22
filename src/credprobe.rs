@@ -55,7 +55,7 @@ pub enum Probe {
 ///
 /// ⚠ `env` REPLACES the child's environment for the variables it names; everything else is
 /// inherited. The point is to probe under the same variables the build will see, including
-/// the `FASTVERK_TOKEN_FILE_*` this Action is about to export — not under the ambient shell.
+/// the `TBZL_TOKEN_FILE_*` this Action is about to export — not under the ambient shell.
 pub fn probe(helper: &Path, host: &str, env: &[(String, String)]) -> Probe {
     // ⚠ `https://` regardless of the endpoint's gRPC scheme. cred-helper parses the request
     // URI for its HOST and ignores the scheme, and Bazel itself hands the helper an

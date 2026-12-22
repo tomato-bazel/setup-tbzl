@@ -42,7 +42,7 @@ them are silent when wrong:
 | `RBE_ENDPOINT` | ⛔ the same string, from a different cause |
 | `RBE_TOKEN_URL` / `RBE_TOKEN_SCOPE` | ⛔ `UNAUTHENTICATED`; the scope is **string-matched** |
 | `--credential_helper=<HOST>=…` | ⛔ **host-keyed** — the wrong host and the helper is never invoked |
-| `FASTVERK_TOKEN_FILE_<HOST>` | ⛔⛔ **fails open** — a stale key means Bazel sends *no header at all* |
+| `TBZL_TOKEN_FILE_<HOST>` | ⛔⛔ **fails open** — a stale key means Bazel sends *no header at all* |
 | `--remote_default_exec_properties=container-image=…` | ⛔ **byte-matched**, part of the action digest; a mismatch **queues forever**, or goes **green having run locally** |
 | `--jobs` | ⚠ measured wrong in **both directions** in one day |
 
@@ -256,7 +256,7 @@ Every check corresponds to a failure that actually happened on this estate.
 | `TBZL-TOKEN-EXPIRED` | an already-dead token |
 | `TBZL-PLATFORM-DRIFT` | the platform's two statements about exec properties disagree |
 | `TBZL-SHADOW-ENV` | ⛔⛔ a second endpoint / token URL / scope left in the environment |
-| `TBZL-SHADOW-CRED` | a `FASTVERK_TOKEN_FILE_*` for a host this plane does not use |
+| `TBZL-SHADOW-CRED` | a `TBZL_TOKEN_FILE_*` for a host this plane does not use |
 | `TBZL-RC-CONFLICT` | the repo's own `.bazelrc` also declares remote flags (they **accumulate**) |
 | `TBZL-PLANE-MISMATCH` | the runner is from the wrong scale set |
 | `TBZL-ENDPOINT-UNREACHABLE` | the wrong-plane routing failure, in one round trip |
@@ -336,10 +336,12 @@ Stated plainly, because a half-known gap is worse than a known one.
    fallback that would otherwise hide the result.
 4. **The credential helper's fail-open is now addressed in two places, and neither
    is complete alone.** This Action probes the helper before the build, so a miss is
-   caught early; and it exports `FASTVERK_CRED_REQUIRE` (from the same derived host
-   list) so the helper itself fails loud *during* the build. ⚠ The second half needs
-   `tomato-bazel/cred-helper#9` merged and released — until then an older helper
-   ignores the variable and keeps failing open, and only the probe protects you.
+   caught early; and it exports `TBZL_CRED_REQUIRE` (from the same derived host
+   list) so the helper itself fails loud *during* the build. ⚠ Both halves need a
+   helper that reads the `TBZL_*` names, which is the release `cred-helper-version`
+   defaults to, or a later one. The variables were `FASTVERK_TOKEN_FILE_<HOST>` and
+   `FASTVERK_CRED_REQUIRE` up to `v1.0.1`; a helper from before the rename reads
+   neither new name, and the probe stops the job with `TBZL-CRED-ANON`.
 5. **`--jobs` and `--remote_max_connections` are analytic, not learned.** They are
    derived from fleet capacity and one measured build. The feedback loop over
    `tbzl-build-records` and `tbzl-fleet-samples` is designed, not built.

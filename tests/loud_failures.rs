@@ -14,7 +14,7 @@
 //! that produced every entry above it.
 //!
 //! ⭐ THE FAKE HELPER IS A FAITHFUL MODEL, NOT A STUB. It reproduces `cred-helper`'s actual
-//! contract, fail-open included: resolve `FASTVERK_TOKEN_FILE_<HOST>`, read the file fresh,
+//! contract, fail-open included: resolve `TBZL_TOKEN_FILE_<HOST>`, read the file fresh,
 //! and answer `{"headers":{}}` with exit 0 for anything it cannot resolve. A stub that
 //! returned an error for an unconfigured host would test a helper that does not exist and
 //! would make every test below pass for the wrong reason.
@@ -48,7 +48,7 @@ fn fake_cred_helper(dir: &Path) -> PathBuf {
 [ "$1" = "get" ] || { printf '{"headers":{}}\n'; exit 0; }
 body=$(cat)
 host=$(printf '%s' "$body" | sed -n 's|.*"uri":"[a-z]*://\([^/"]*\).*|\1|p' | sed 's/:[0-9]*$//')
-key="FASTVERK_TOKEN_FILE_$(printf '%s' "$host" | tr '[:lower:]' '[:upper:]' | tr -c 'A-Z0-9' '_')"
+key="TBZL_TOKEN_FILE_$(printf '%s' "$host" | tr '[:lower:]' '[:upper:]' | tr -c 'A-Z0-9' '_')"
 path=$(eval printf '%s' "\"\${$key:-}\"")
 # ⛔ THE FAIL-OPEN, REPRODUCED EXACTLY. No variable, no file, or an empty file, and the
 # helper answers anonymously with exit 0 — no error, no stderr, nothing to notice.
@@ -196,11 +196,11 @@ fn a_stale_helper_variable_cannot_displace_the_derived_one() {
     assert!(rendered
         .env
         .iter()
-        .any(|(k, _)| k == "FASTVERK_TOKEN_FILE_RBE_TBZL_DEV"));
+        .any(|(k, _)| k == "TBZL_TOKEN_FILE_RBE_TBZL_DEV"));
 
     // The stale name from the previous endpoint is ALSO present, pointing somewhere useless.
     let mut env: Vec<(&str, String)> = vec![(
-        "FASTVERK_TOKEN_FILE_RBE_FASTVERK_COM",
+        "TBZL_TOKEN_FILE_RBE_FASTVERK_COM",
         d.join("nowhere").display().to_string(),
     )];
     let owned: Vec<(String, String)> = rendered.env.clone();
@@ -232,7 +232,7 @@ fn an_anonymous_answer_for_a_host_that_must_authenticate_is_loud() {
     assert!(fatal(&f).contains(&"TBZL-CRED-ANON"), "got {:?}", codes(&f));
     let msg = &f.iter().find(|x| x.code == "TBZL-CRED-ANON").unwrap().message;
     assert!(
-        msg.contains("FASTVERK_TOKEN_FILE_RBE_TBZL_DEV"),
+        msg.contains("TBZL_TOKEN_FILE_RBE_TBZL_DEV"),
         "the message must name the variable the helper actually wants: {msg}"
     );
 }
@@ -246,7 +246,7 @@ fn a_missing_token_file_is_loud() {
     let d = tmpdir("missing-token");
     let helper = fake_cred_helper(&d);
     let env = vec![(
-        "FASTVERK_TOKEN_FILE_RBE_TBZL_DEV",
+        "TBZL_TOKEN_FILE_RBE_TBZL_DEV",
         d.join("never-written").display().to_string(),
     )];
     assert!(
@@ -263,7 +263,7 @@ fn an_empty_token_file_is_loud() {
     let helper = fake_cred_helper(&d);
     let tok = d.join("empty");
     std::fs::write(&tok, "").unwrap();
-    let env = vec![("FASTVERK_TOKEN_FILE_RBE_TBZL_DEV", tok.display().to_string())];
+    let env = vec![("TBZL_TOKEN_FILE_RBE_TBZL_DEV", tok.display().to_string())];
     assert!(
         fatal(&verify::all(&Doc::default().build(), &ctx(&helper, env)))
             .contains(&"TBZL-CRED-ANON")
@@ -285,7 +285,7 @@ fn a_token_file_holding_something_that_is_not_a_token_is_loud() {
     let tok = d.join("t");
     // Exactly what a failed mint leaves behind when nobody checks the HTTP status.
     std::fs::write(&tok, "<!DOCTYPE html><html><body>502 Bad Gateway</body></html>").unwrap();
-    let env = vec![("FASTVERK_TOKEN_FILE_RBE_TBZL_DEV", tok.display().to_string())];
+    let env = vec![("TBZL_TOKEN_FILE_RBE_TBZL_DEV", tok.display().to_string())];
     let f = verify::all(&Doc::default().build(), &ctx(&helper, env));
     assert!(fatal(&f).contains(&"TBZL-TOKEN-MALFORMED"), "got {:?}", codes(&f));
 }
@@ -301,7 +301,7 @@ fn an_opaque_token_is_a_warning_when_the_server_says_so() {
     std::fs::write(&tok, "an-opaque-oauth2-access-token").unwrap();
     let mut p = Doc::default().build();
     p.facts.auth.token_format = "opaque".to_string();
-    let env = vec![("FASTVERK_TOKEN_FILE_RBE_TBZL_DEV", tok.display().to_string())];
+    let env = vec![("TBZL_TOKEN_FILE_RBE_TBZL_DEV", tok.display().to_string())];
     let f = verify::all(&p, &ctx(&helper, env));
     assert!(fatal(&f).is_empty(), "got {:?}", f);
     assert!(codes(&f).contains(&"TBZL-TOKEN-OPAQUE"));
@@ -328,7 +328,7 @@ fn a_token_without_the_exact_scope_is_loud() {
     let helper = fake_cred_helper(&d);
     let tok = d.join("t");
     std::fs::write(&tok, token(ISSUER, "fastverk-api/rbe:read", 1_900_000_000)).unwrap();
-    let env = vec![("FASTVERK_TOKEN_FILE_RBE_TBZL_DEV", tok.display().to_string())];
+    let env = vec![("TBZL_TOKEN_FILE_RBE_TBZL_DEV", tok.display().to_string())];
     let f = verify::all(&Doc::default().build(), &ctx(&helper, env));
     assert!(fatal(&f).contains(&"TBZL-TOKEN-SCOPE"), "got {:?}", codes(&f));
 }
@@ -350,7 +350,7 @@ fn a_token_from_the_previous_pool_is_loud() {
         ),
     )
     .unwrap();
-    let env = vec![("FASTVERK_TOKEN_FILE_RBE_TBZL_DEV", tok.display().to_string())];
+    let env = vec![("TBZL_TOKEN_FILE_RBE_TBZL_DEV", tok.display().to_string())];
     let f = verify::all(&Doc::default().build(), &ctx(&helper, env));
     assert!(fatal(&f).contains(&"TBZL-TOKEN-ISSUER"), "got {:?}", codes(&f));
 }
@@ -363,7 +363,7 @@ fn an_expired_token_is_loud() {
     let helper = fake_cred_helper(&d);
     let tok = d.join("t");
     std::fs::write(&tok, token(ISSUER, SCOPE, 1_700_000_000)).unwrap();
-    let env = vec![("FASTVERK_TOKEN_FILE_RBE_TBZL_DEV", tok.display().to_string())];
+    let env = vec![("TBZL_TOKEN_FILE_RBE_TBZL_DEV", tok.display().to_string())];
     let f = verify::all(&Doc::default().build(), &ctx(&helper, env));
     assert!(fatal(&f).contains(&"TBZL-TOKEN-EXPIRED"), "got {:?}", codes(&f));
 }
@@ -385,7 +385,7 @@ fn a_platform_that_disagrees_with_itself_is_loud() {
     let helper = fake_cred_helper(&d);
     let tok = d.join("t");
     std::fs::write(&tok, token(ISSUER, SCOPE, 1_900_000_000)).unwrap();
-    let env = vec![("FASTVERK_TOKEN_FILE_RBE_TBZL_DEV", tok.display().to_string())];
+    let env = vec![("TBZL_TOKEN_FILE_RBE_TBZL_DEV", tok.display().to_string())];
 
     let f = verify::all(&doc.build(), &ctx(&helper, env));
     assert!(fatal(&f).contains(&"TBZL-PLATFORM-DRIFT"), "got {:?}", codes(&f));
@@ -414,7 +414,7 @@ fn a_property_missing_from_one_side_is_loud() {
         &p,
         &ctx(
             &helper,
-            vec![("FASTVERK_TOKEN_FILE_RBE_TBZL_DEV", tok.display().to_string())],
+            vec![("TBZL_TOKEN_FILE_RBE_TBZL_DEV", tok.display().to_string())],
         ),
     );
     assert!(fatal(&f).contains(&"TBZL-PLATFORM-DRIFT"), "got {:?}", codes(&f));
@@ -434,7 +434,7 @@ fn recommending_local_fallback_is_reported() {
         &doc.build(),
         &ctx(
             &helper,
-            vec![("FASTVERK_TOKEN_FILE_RBE_TBZL_DEV", tok.display().to_string())],
+            vec![("TBZL_TOKEN_FILE_RBE_TBZL_DEV", tok.display().to_string())],
         ),
     );
     assert!(codes(&f).contains(&"TBZL-LOCAL-FALLBACK"), "got {:?}", codes(&f));
@@ -458,7 +458,7 @@ fn a_second_endpoint_left_in_the_environment_is_loud() {
     std::fs::write(&tok, token(ISSUER, SCOPE, 1_900_000_000)).unwrap();
 
     let env = vec![
-        ("FASTVERK_TOKEN_FILE_RBE_TBZL_DEV", tok.display().to_string()),
+        ("TBZL_TOKEN_FILE_RBE_TBZL_DEV", tok.display().to_string()),
         // The workflow-level value that any newly added job would inherit.
         ("RBE_ENDPOINT", OLD_ENDPOINT.to_string()),
         (
@@ -495,8 +495,8 @@ fn a_leftover_token_variable_for_another_host_is_reported() {
         &ctx(
             &helper,
             vec![
-                ("FASTVERK_TOKEN_FILE_RBE_TBZL_DEV", tok.display().to_string()),
-                ("FASTVERK_TOKEN_FILE_RBE_FASTVERK_COM", tok.display().to_string()),
+                ("TBZL_TOKEN_FILE_RBE_TBZL_DEV", tok.display().to_string()),
+                ("TBZL_TOKEN_FILE_RBE_FASTVERK_COM", tok.display().to_string()),
             ],
         ),
     );
@@ -517,7 +517,7 @@ fn a_repo_bazelrc_that_also_declares_remote_flags_is_loud() {
     std::fs::write(&tok, token(ISSUER, SCOPE, 1_900_000_000)).unwrap();
     let mut c = ctx(
         &helper,
-        vec![("FASTVERK_TOKEN_FILE_RBE_TBZL_DEV", tok.display().to_string())],
+        vec![("TBZL_TOKEN_FILE_RBE_TBZL_DEV", tok.display().to_string())],
     );
     // Taken from a real consumer repo's .bazelrc in this estate.
     c.repo_bazelrc = Some(
@@ -548,7 +548,7 @@ fn a_runner_from_the_wrong_scale_set_is_loud() {
     std::fs::write(&tok, token(ISSUER, SCOPE, 1_900_000_000)).unwrap();
     let mut c = ctx(
         &helper,
-        vec![("FASTVERK_TOKEN_FILE_RBE_TBZL_DEV", tok.display().to_string())],
+        vec![("TBZL_TOKEN_FILE_RBE_TBZL_DEV", tok.display().to_string())],
     );
     c.runner_name = Some("fastverk-linux-x64-abc12".into());
     c.runner_environment = Some("self-hosted".into());
@@ -566,7 +566,7 @@ fn the_right_scale_set_passes_despite_the_arc_suffix() {
     std::fs::write(&tok, token(ISSUER, SCOPE, 1_900_000_000)).unwrap();
     let mut c = ctx(
         &helper,
-        vec![("FASTVERK_TOKEN_FILE_RBE_TBZL_DEV", tok.display().to_string())],
+        vec![("TBZL_TOKEN_FILE_RBE_TBZL_DEV", tok.display().to_string())],
     );
     c.runner_name = Some("tbzl-linux-x64-7fk2q".into());
     c.runner_environment = Some("self-hosted".into());
@@ -618,7 +618,7 @@ fn happy_path_is_accepted() {
     let helper = fake_cred_helper(&d);
     let tok = d.join("t");
     std::fs::write(&tok, token(ISSUER, SCOPE, 1_900_000_000)).unwrap();
-    let env = vec![("FASTVERK_TOKEN_FILE_RBE_TBZL_DEV", tok.display().to_string())];
+    let env = vec![("TBZL_TOKEN_FILE_RBE_TBZL_DEV", tok.display().to_string())];
     let f = verify::all(&Doc::default().build(), &ctx(&helper, env));
     assert!(fatal(&f).is_empty(), "a correct config must start: {:?}", f);
 }
@@ -634,7 +634,7 @@ fn the_happy_path_renders_a_config_whose_pieces_agree() {
     assert!(r
         .bazelrc
         .contains("common --credential_helper=rbe.tbzl.dev=/tmp/cred-helper"));
-    assert!(r.env.iter().any(|(k, v)| k == "FASTVERK_TOKEN_FILE_RBE_TBZL_DEV"
+    assert!(r.env.iter().any(|(k, v)| k == "TBZL_TOKEN_FILE_RBE_TBZL_DEV"
         && v == "/tmp/rbe-token"));
 
     // ⭐ And the old endpoint appears NOWHERE — there is no second place for it to live.
