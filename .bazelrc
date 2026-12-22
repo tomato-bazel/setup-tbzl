@@ -24,6 +24,13 @@ build:linux --sandbox_add_mount_pair=/tmp
 build:linux --host_linkopt=-Wl,--no-gc-sections
 build:linux --linkopt=-Wl,--no-gc-sections
 
+# ⚠ THE OLDEST macOS THE DARWIN BINARY IS BUILT FOR, STATED INSTEAD OF INHERITED. Without this
+# flag the linker stamps the binary with the SDK version of whatever Xcode built it: the
+# releases built on the macos-14 runner are stamped `minos 14.5`, and the same source built on
+# a newer runner would be stamped as needing that newer macOS. 14.0 keeps the floor those
+# releases had. tools/release/build.sh reads the value back out of the built binary.
+build:macos --macos_minimum_os=14.0
+
 # ─── CI ─────────────────────────────────────────────────────────────────────────────────
 # ⚠ --keep_going because this estate has repeatedly had bazel name ONE failing target when
 # several were broken; the first error is not the whole story.

@@ -241,6 +241,33 @@ jobs:
           grep -q 'remote_executor=grpcs://rbe.tbzl.dev:8980' "${RUNNER_TEMP}/out2/tbzl.bazelrc"
           ! grep -q 'fastverk.com' "${RUNNER_TEMP}/out2/tbzl.bazelrc"
 
+  # ⛔ THE RELEASE BUILD, ON THE RELEASE'S RUNNER, BEFORE THE MERGE THAT RUNS THE RELEASE.
+  #
+  # release.yml is the only workflow here that needs macOS, and it runs only on a push to main
+  # — where it also publishes and moves `v1`. So nothing exercised its runner or its build
+  # until a merge had already happened. That is how the retirement of the `macos-14` image
+  # (2026-11-02) went unseen: every pull request was green on Linux, and the release after the
+  # next merge was cancelled in a second with no log.
+  #
+  # ⭐ Same label, same test command, same build script as release.yml. Not a required check:
+  # branch protection names `secret-scan` and `test`.
+  release-build:
+    name: release build (macos-15)
+    runs-on: macos-15
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0
+      - uses: bazel-contrib/setup-bazel@663f88d97adf17db2523a5b385d9407a562e5551  # 0.13.0
+        with:
+          bazelisk-cache: true
+          disk-cache: true
+
+      - name: Test
+        run: bazel test //... --config=ci --keep_going
+
+      - name: Build every artifact
+        run: bash tools/release/build.sh
+
   # ⛔⛔ THE JOB THAT WOULD HAVE CAUGHT A BROKEN ACTION ON main, AND WHOSE ABSENCE LET ONE SHIP.
   #
   # Every step in `test` above execs `$TBZL_SETUP_BIN` — a binary built from THIS commit. That is
