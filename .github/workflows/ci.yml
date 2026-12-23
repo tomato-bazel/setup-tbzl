@@ -119,6 +119,14 @@ jobs:
       - name: Test
         run: bazel test //... --config=ci --keep_going
 
+      # ⭐ The Roma qualification lanes (qualify/). Plain Python
+      # with no dependencies, so it runs here rather than as a Bazel target: the tests drive
+      # both lanes end to end against fake roma and bazel executables, including a hung step
+      # and a lane killed for memory, because a comparator that only ever sees passes proves
+      # nothing about how a failure is reported.
+      - name: Roma qualification harness tests
+        run: python3 -m unittest discover -s qualify/tests -v
+
       # ⛔ THE ACTION ITSELF IS EXERCISED AGAINST A FRESHLY BUILT BINARY, NOT THE LAST RELEASE.
       # Without this, `action.yml` is only ever tested against the previous release — so a
       # change to the binary and a change to the Action can never be validated together, and
