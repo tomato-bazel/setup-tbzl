@@ -37,6 +37,7 @@ jobs:
             [[ -d "$GOPATH" && -d "$GOCACHE" && -d "$GOMODCACHE" ]]
             printf '%s %s %s\n' "$GOPATH" "$GOCACHE" "$GOMODCACHE" >> "$RUNNER_TEMP/roma-fixture/go-caches"
           fi
+          if [[ "$1" == build && "$2" == //:fail_build ]]; then exit 8; fi
           if [[ "$1" == test && "$2" == //:fail ]]; then exit 9; fi
           SCRIPT
           chmod +x "$fixture/roma"
@@ -75,6 +76,18 @@ jobs:
           sha256: ${{ steps.fixture.outputs.sha256 }}
           release-token: fixture-token
           test-args: //:fail
+      - name: Exercise build failure propagation
+        id: build_failure
+        if: github.event.pull_request.head.repo.full_name == github.repository
+        continue-on-error: true
+        uses: ./roma
+        with:
+          version: v1.2.3
+          source: ${{ steps.fixture.outputs.source }}
+          sha256: ${{ steps.fixture.outputs.sha256 }}
+          release-token: fixture-token
+          build-args: //:fail_build
+          test-args: //:must_not_run
       - name: Resolve ordered registries with the action
         id: native
         if: github.event.pull_request.head.repo.full_name == github.repository
@@ -106,11 +119,13 @@ jobs:
         env:
           OUTSIDE_OUTCOME: ${{ steps.outside.outcome }}
           OUTCOME: ${{ steps.negative.outcome }}
+          BUILD_OUTCOME: ${{ steps.build_failure.outcome }}
           SOURCES: ${{ steps.native.outputs.module-sources }}
           GO_CACHE_ROOT: ${{ steps.native.outputs.go-cache-root }}
         run: |
           set -eu
           test "$OUTCOME" = failure
+          test "$BUILD_OUTCOME" = failure
           test "$OUTSIDE_OUTCOME" = failure
           test -d "$SOURCES"
           [[ "$GO_CACHE_ROOT" == "$RUNNER_TEMP"/roma-go.* ]]
@@ -118,11 +133,11 @@ jobs:
             printf '%s/path %s/build %s/modules\n' "$GO_CACHE_ROOT" "$GO_CACHE_ROOT" "$GO_CACHE_ROOT"
           done | diff - "$RUNNER_TEMP/roma-fixture/go-caches"
           {
-            printf 'build //:build\ntest //:test\nbuild //...\ntest //:fail\n'
+            printf 'build //:build\ntest //:test\nbuild //...\ntest //:fail\nbuild //:fail_build\n'
             printf 'modules --resolve --include-builtin --out %s --registry https://registry.tbzl.dev/ --registry https://bcr.bazel.build/\n' "${SOURCES%/external}"
             printf 'build --fetched %s //...\ntest --fetched %s //...\n' "$SOURCES" "$SOURCES"
           } | diff - "$RUNNER_TEMP/roma-fixture/commands"
           checkout=$(cd -- "$GITHUB_WORKSPACE" && pwd -P)
           nested="$checkout/fixture module"
-          printf '%s\n' "$checkout" "$checkout" "$checkout" "$checkout" "$nested" "$nested" "$nested" |
+          printf '%s\n' "$checkout" "$checkout" "$checkout" "$checkout" "$checkout" "$nested" "$nested" "$nested" |
             diff - "$RUNNER_TEMP/roma-fixture/directories"
