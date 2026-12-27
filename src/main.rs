@@ -12,6 +12,7 @@
 //!            [--expect-tenant <slug>] [--expect-plane <name>]
 //!            [--expect-config-version <ver>]
 //!            [--skip-reachability] [--strict]
+//! tbzl-setup needs-sign-in --profile <file>     prints `true` or `false`
 //! ```
 //!
 //! ⛔ `--expect-tenant` IS NOT COSMETIC. `--profile` names a file that something else fetched,
@@ -25,7 +26,7 @@
 
 use std::io::Write;
 use std::path::PathBuf;
-use tbzl_setup::{layout, protocol::Profile, render, verify};
+use tbzl_setup::{layout, protocol::Profile, render, signin, verify};
 
 fn main() -> std::process::ExitCode {
     match run() {
@@ -80,6 +81,9 @@ struct Args {
 enum Phase {
     Resolve,
     Configure,
+    /// Only answers whether the plane needs `tbzl-login`, so that `action.yml` knows whether
+    /// to install it without reading JSON in bash.
+    NeedsSignIn,
 }
 
 fn parse_args() -> Result<Args, String> {
@@ -106,7 +110,12 @@ fn parse_args() -> Result<Args, String> {
     // precisely what let a wrong invocation look like a successful one.
     match it.next().as_deref() {
         Some("configure") => {}
-        other => return Err(format!("expected subcommand `configure`, got {other:?}")),
+        Some("needs-sign-in") => a.phase = Phase::NeedsSignIn,
+        other => {
+            return Err(format!(
+                "expected subcommand `configure` or `needs-sign-in`, got {other:?}"
+            ))
+        }
     }
     while let Some(flag) = it.next() {
         let mut val = || it.next().ok_or(format!("{flag} needs a value"));
@@ -169,6 +178,11 @@ fn run() -> Result<(), String> {
     })?;
     let profile = Profile::parse(&bytes).map_err(|e| e.to_string())?;
 
+    if args.phase == Phase::NeedsSignIn {
+        println!("{}", signin::needed(&profile));
+        return Ok(());
+    }
+
     println!(
         "::notice title=setup-tbzl::tenant={} plane={} config_version={} protocol={}",
         profile.tenant, profile.plane, profile.config_version, profile.protocol
@@ -218,7 +232,7 @@ fn run() -> Result<(), String> {
         probe_env.push((k.clone(), v.clone()));
     }
 
-    let ctx = verify::Context {
+    let mut ctx = verify::Context {
         cred_helper: cred_helper.as_deref(),
         env: probe_env,
         now: unix_now(),
@@ -234,10 +248,25 @@ fn run() -> Result<(), String> {
     // In `resolve` no token exists yet by construction, so probing would fail on the absence of
     // something the next step is about to create — and reporting that as an auth failure would be
     // the wrong diagnosis. Every other check runs in both phases.
-    let mut findings = match args.phase {
-        Phase::Resolve => verify::without_credentials(&profile, &ctx),
-        Phase::Configure => verify::all(&profile, &ctx),
-    };
+    let mut findings = verify::without_credentials(&profile, &ctx);
+    let mut settings = None;
+    if args.phase == Phase::Configure {
+        // ⛔ NO SIGN-IN ON A REJECTED PROFILE. It sends this job's identity to the issuer the
+        // document names, and the document may be someone else's. The step fails either way.
+        let rejected = findings.iter().any(|f| f.level == verify::Level::Fatal);
+        if !signin::needed(&profile) {
+            findings.extend(verify::credential_round_trip(&profile, &ctx));
+        } else if !rejected {
+            let helper = PathBuf::from(cred_helper_str(&cred_helper));
+            let folder = settings_folder(&args.out)?;
+            signin::sign_in(&profile, &helper, &folder)?;
+            let export = (signin::SETTINGS_VAR.to_string(), folder.display().to_string());
+            ctx.env.retain(|(name, _)| *name != export.0);
+            ctx.env.push(export.clone());
+            settings = Some(export);
+            findings.extend(verify::credential_round_trip(&profile, &ctx));
+        }
+    }
 
     if !args.skip_reachability {
         // ⚠ 5 seconds. Long enough that a healthy plane never trips it, short enough that a
@@ -347,6 +376,7 @@ fn run() -> Result<(), String> {
     }
 
     append_kv("GITHUB_ENV", &rendered.env)?;
+    append_kv("GITHUB_ENV", settings.as_slice())?;
     append_kv(
         "GITHUB_OUTPUT",
         &[
@@ -374,6 +404,15 @@ fn run() -> Result<(), String> {
         findings.len()
     );
     Ok(())
+}
+
+/// A folder for this job's login, under `--out`, by its absolute path: a later step runs the
+/// helper from another directory.
+fn settings_folder(out: &std::path::Path) -> Result<PathBuf, String> {
+    let folder = out.join("settings");
+    std::fs::create_dir_all(&folder)
+        .and_then(|()| folder.canonicalize())
+        .map_err(|e| format!("cannot create {}: {e}", folder.display()))
 }
 
 fn cred_helper_str(p: &Option<PathBuf>) -> String {

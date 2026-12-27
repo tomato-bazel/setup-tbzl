@@ -14,7 +14,7 @@
 
 module(
     name = "setup_tbzl",
-    version = "0.1.0",
+    version = "0.2.0",
 )
 
 bazel_dep(name = "platforms", version = "1.0.0")

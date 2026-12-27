@@ -17,6 +17,7 @@
 
 use crate::hostkey;
 use crate::protocol::Profile;
+use crate::signin;
 
 /// Everything the Action writes out.
 pub struct Rendered {
@@ -158,10 +159,14 @@ pub fn render(profile: &Profile, token_file: &str, cred_helper: &str) -> Rendere
 
     // ── env ──────────────────────────────────────────────────────────────────────────────
     let mut env = Vec::new();
-    for host in profile.credential_hosts() {
-        // ⭐ DERIVED, NEVER TYPED. See hostkey.rs — this single line is what makes a stale
-        // helper key impossible rather than merely discouraged.
-        env.push((hostkey::token_file_var(&host), token_file.to_string()));
+    // A signed-in job has no token file: the helper finds the login in `TBZL_CONFIG_DIR`,
+    // which `main` exports once the sign-in worked, and a file variable would win over it.
+    if !signin::needed(profile) {
+        for host in profile.credential_hosts() {
+            // ⭐ DERIVED, NEVER TYPED. See hostkey.rs — this single line is what makes a stale
+            // helper key impossible rather than merely discouraged.
+            env.push((hostkey::token_file_var(&host), token_file.to_string()));
+        }
     }
     // ⭐⭐ THE HOSTS THAT MUST AUTHENTICATE, FROM THE SAME LIST THE HOST KEY CAME FROM.
     //
