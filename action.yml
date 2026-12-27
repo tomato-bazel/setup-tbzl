@@ -112,7 +112,8 @@ inputs:
   cred-helper-version:
     description: >-
       Immutable `tomato-bazel/cred-helper` release tag.
-      ⛔ NOT OLDER THAN THE DEFAULT, which is the first release to read the `TBZL_*` names.
+      ⛔ NOT OLDER THAN `credhelper-ed57acdab62e`, the first release to read the `TBZL_*` names.
+      A plane that signs the job in needs `credhelper-a366605377a7` or newer.
       This Action exports `TBZL_TOKEN_FILE_<HOST>` and `TBZL_CRED_REQUIRE`. Every helper
       release up to `credhelper-b7a4935d982e` reads the former `FASTVERK_*` names, finds
       nothing under them, and answers anonymously — which the credential probe reports as
