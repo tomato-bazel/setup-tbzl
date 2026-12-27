@@ -26,6 +26,36 @@ document by URL is that a URL copied from another repo returns **HTTP 200 and a
 perfectly valid profile** that is simply someone else's; `tenant` is what makes
 that fatal rather than a build quietly running against another tenant's plane.
 
+### A plane that signs the job in
+
+When a team's profile says `"grant": "token_exchange"`, the job needs one permission and no
+secret:
+
+```yaml
+permissions:
+  contents: read
+  id-token: write
+```
+
+The Action trades the job's GitHub identity for a token that lasts minutes, as the team named
+by `tenant`, and the credential helper renews it during the build. The team must have the
+repository linked. The login is kept in a folder of this job only (`TBZL_CONFIG_DIR`). GitHub
+gives no identity to a pull request from a fork, so there the step fails.
+
+A profile for such a plane says:
+
+```json
+"min_client": "0.2.0",
+"facts": { "auth": {
+  "grant": "token_exchange",
+  "issuer": "https://id.tbzl.dev",
+  "token_url": "https://id.tbzl.dev/token",
+  "scope": "rbe:cache:read rbe:cache:write"
+} }
+```
+
+⚠ No such plane is live yet: the token service is not deployed.
+
 ⏰ When `config.tbzl.dev` exists it will serve the same document at a stable URL and
 `config-url` gets a default back. The protocol does not change.
 
@@ -250,6 +280,7 @@ Every check corresponds to a failure that actually happened on this estate.
 |---|---|
 | `TBZL-CRED-ANON` | ⛔⛔ the helper answered `{"headers":{}}` — a failed mint, an empty or absent token file, a helper that lost its config feature. **97/97 targets once failed this way with a valid token on disk.** |
 | `TBZL-TOKEN-MALFORMED` | ⛔⛔ a token file holding an HTML error body — **non-empty, so every other check passes** |
+| `TBZL-SIGN-IN` | the job could not trade its GitHub identity for a token; the reason is on the line above it |
 | `TBZL-CRED-HELPER` | the helper binary is absent or not executable for this arch |
 | `TBZL-TOKEN-SCOPE` | a token without the exact string-matched scope |
 | `TBZL-TOKEN-ISSUER` | a token from the previous Cognito pool — well-formed, unexpired, refused |

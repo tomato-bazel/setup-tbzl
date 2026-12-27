@@ -39,4 +39,5 @@ pub mod layout;
 pub mod protocol;
 pub mod redact;
 pub mod render;
+pub mod signin;
 pub mod verify;

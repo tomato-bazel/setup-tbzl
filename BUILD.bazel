@@ -20,6 +20,10 @@ rust_library(
     ),
     crate_name = "tbzl_setup",
     edition = "2021",
+    # ⛔ `CARGO_PKG_VERSION` COMES FROM HERE, not from Cargo.toml, and is 0.0.0 when unset.
+    # `min_client` is compared with it, so without this every document that sets one is
+    # refused. `the_version_is_stated` fails when this and Cargo.toml disagree.
+    version = "0.2.0",
     deps = [
         "@crates//:serde",
         "@crates//:serde_json",
@@ -57,6 +61,19 @@ rust_test(
     name = "loud_failures_test",
     srcs = ["tests/loud_failures.rs"],
     edition = "2021",
+    deps = [":tbzl_setup"],
+)
+
+# The real binary, with scripts in place of the programs it runs.
+rust_test(
+    name = "sign_in_test",
+    srcs = ["tests/sign_in.rs"],
+    data = [
+        "Cargo.toml",
+        ":tbzl-setup",
+    ],
+    edition = "2021",
+    env = {"SETUP": "$(rootpath :tbzl-setup)"},
     deps = [":tbzl_setup"],
 )
 
