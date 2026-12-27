@@ -120,7 +120,7 @@ inputs:
       ⛔ NOT `credhelper-latest` either: a rolling tag's bytes change under a pinned Action,
       and its checksum file with them.
     required: false
-    default: "credhelper-ed57acdab62e"
+    default: "credhelper-a366605377a7"
   allow-repo-bazelrc:
     description: >-
       Permit the repository's own .bazelrc to declare remote-execution flags alongside the
