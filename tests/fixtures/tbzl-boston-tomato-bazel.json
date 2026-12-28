@@ -13,13 +13,13 @@
     "\u26a0 SCRUBBED AND NON-EXECUTABLE: coordinates for minting a credential, never a credential."
   ],
   "protocol": "tbzl.buildconfig/v1",
-  "config_version": "2026-08-19.1",
+  "config_version": "2026-12-28.1",
   "tenant": "tomato-bazel",
   "plane": "tbzl-boston",
   "facts": {
     "runner_label": "boston-linux-x64-tbzl",
     "execution": {
-      "endpoint": "grpcs://boston.rbe.tbzl.dev:8980",
+      "endpoint": "grpcs://roma-rbe.rbe.tbzl.dev:8980",
       "instance_name": "",
       "exec_properties": {
         "OSFamily": "linux",
@@ -31,7 +31,7 @@
       }
     },
     "cache": {
-      "endpoint": "grpcs://boston.rbe.tbzl.dev:8980"
+      "endpoint": "grpcs://roma-rbe.rbe.tbzl.dev:8980"
     },
     "auth": {
       "token_url": "https://tbzl-id-build-plane.auth.us-east-1.amazoncognito.com/oauth2/token",
