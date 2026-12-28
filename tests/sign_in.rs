@@ -1,8 +1,9 @@
 //! A plane that signs the job in, run through the real binary, with shell scripts in place of
 //! `tbzl-login` and the credential helper.
 
-use std::path::PathBuf;
-use std::process::{Command, Output};
+use std::io::Write;
+use std::path::{Path, PathBuf};
+use std::process::{Command, Output, Stdio};
 use tbzl_setup::protocol::{Profile, CLIENT_VERSION};
 
 /// {"iss":"https://id.example","scope":"rbe:cache:read rbe:cache:write","exp":4102444800}
@@ -31,6 +32,23 @@ fn document(auth: &str) -> String {
 
 const EXCHANGE: &str = r#""grant":"token_exchange","token_url":"https://id.example/token""#;
 
+/// Write a script that this test can run straight away.
+///
+/// ⚠ ANOTHER PROCESS WRITES THE FILE. Tests run at the same time in one process, and each one
+/// starts programs. A program that starts while this process has the script open for writing
+/// briefly holds it open too, and Linux then refuses to run the script: "Text file busy".
+fn write_script(path: &Path, text: &str) {
+    let mut writer = Command::new("sh")
+        .args(["-c", r#"cat > "$0" && chmod 755 "$0""#])
+        .arg(path)
+        .stdin(Stdio::piped())
+        .spawn()
+        .unwrap();
+    // `take` closes the pipe at the end of the statement, which is what ends `cat`.
+    writer.stdin.take().unwrap().write_all(text.as_bytes()).unwrap();
+    assert!(writer.wait().unwrap().success());
+}
+
 struct Job {
     folder: PathBuf,
 }
@@ -41,10 +59,7 @@ impl Job {
         let folder = base.join(format!("sign-in-{name}-{}", std::process::id()));
         std::fs::create_dir_all(&folder).unwrap();
         for (file, text) in [("tbzl-login", LOGIN), ("cred-helper", HELPER)] {
-            std::fs::write(folder.join(file), text).unwrap();
-            use std::os::unix::fs::PermissionsExt;
-            let mode = std::fs::Permissions::from_mode(0o755);
-            std::fs::set_permissions(folder.join(file), mode).unwrap();
+            write_script(&folder.join(file), text);
         }
         std::fs::write(folder.join("profile.json"), document(auth)).unwrap();
         Self { folder }

@@ -20,7 +20,9 @@
 //! would make every test below pass for the wrong reason.
 
 use std::collections::BTreeMap;
+use std::io::Write;
 use std::path::{Path, PathBuf};
+use std::process::{Command, Stdio};
 use tbzl_setup::protocol::Profile;
 use tbzl_setup::verify::{self, Context, Finding, Level};
 
@@ -37,11 +39,28 @@ fn tmpdir(name: &str) -> PathBuf {
     d
 }
 
+/// Write a script that this test can run straight away.
+///
+/// ⚠ ANOTHER PROCESS WRITES THE FILE. Tests run at the same time in one process, and each one
+/// starts programs. A program that starts while this process has the script open for writing
+/// briefly holds it open too, and Linux then refuses to run the script: "Text file busy".
+fn write_script(path: &Path, text: &str) {
+    let mut writer = Command::new("sh")
+        .args(["-c", r#"cat > "$0" && chmod 755 "$0""#])
+        .arg(path)
+        .stdin(Stdio::piped())
+        .spawn()
+        .unwrap();
+    // `take` closes the pipe at the end of the statement, which is what ends `cat`.
+    writer.stdin.take().unwrap().write_all(text.as_bytes()).unwrap();
+    assert!(writer.wait().unwrap().success());
+}
+
 /// Write a shell script that behaves like the real `cred-helper`, fail-open and all.
 fn fake_cred_helper(dir: &Path) -> PathBuf {
     let p = dir.join("cred-helper");
     // The derivation is the helper's: uppercase, every non-alphanumeric to `_`.
-    std::fs::write(
+    write_script(
         &p,
         r#"#!/bin/sh
 # A faithful model of tomato-bazel/cred-helper, INCLUDING its fail-open.
@@ -55,13 +74,7 @@ path=$(eval printf '%s' "\"\${$key:-}\"")
 [ -n "$path" ] && [ -s "$path" ] || { printf '{"headers":{}}\n'; exit 0; }
 printf '{"headers":{"Authorization":["Bearer %s"]},"expires":"2099-01-01T00:00:00Z"}\n' "$(cat "$path")"
 "#,
-    )
-    .unwrap();
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::PermissionsExt;
-        std::fs::set_permissions(&p, std::fs::Permissions::from_mode(0o755)).unwrap();
-    }
+    );
     p
 }
 
