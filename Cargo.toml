@@ -9,7 +9,7 @@
 
 [package]
 name = "tbzl-setup"
-version = "0.1.0"
+version = "0.2.0"
 edition = "2021"
 rust-version = "1.75"
 description = "Autoconfigure a Bazel build for the tbzl remote-execution plane, fetching every value from the platform at runtime."

@@ -179,7 +179,16 @@ pub struct Cache {
 
 #[derive(Debug, Clone, Deserialize)]
 pub struct Auth {
-    /// OAuth2 client-credentials token endpoint.
+    /// How a job gets its token. ⚠ A document that says `token_exchange` must also set
+    /// `min_client` to 0.2.0: an older binary ignores this field and asks for a token file.
+    #[serde(default)]
+    pub grant: Grant,
+
+    /// The `aud` to ask GitHub for, with `token_exchange`. Absent means the issuer.
+    #[serde(default)]
+    pub audience: Option<String>,
+
+    /// The token endpoint of `grant`.
     pub token_url: String,
 
     /// ⛔ STRING-MATCHED BY THE RBE FRONTEND. Not parsed, not normalized, not treated as a
@@ -215,6 +224,20 @@ pub struct Auth {
     /// the drift this protocol exists to make unrepresentable.
     #[serde(default)]
     pub extra_credential_hosts: Vec<String>,
+}
+
+/// Where a job's token comes from.
+///
+/// ⛔ An unknown value refuses the document. Treating it as the default would send the
+/// workflow looking for a token file that nothing on that plane can fill.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Grant {
+    /// The workflow mints a token with a stored client secret and writes it to a file.
+    #[default]
+    ClientCredentials,
+    /// The job proves itself with its GitHub OIDC token (RFC 8693). See `signin`.
+    TokenExchange,
 }
 
 /// ⚠ Defaults to `jwt` rather than `opaque`, i.e. to the STRICTER reading. A profile written

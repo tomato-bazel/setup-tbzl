@@ -15,6 +15,7 @@ use crate::credprobe::{self, Probe};
 use crate::hostkey;
 use crate::jwt;
 use crate::protocol::{host_of, Profile};
+use crate::signin;
 use std::path::Path;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
@@ -287,7 +288,7 @@ fn plane_matches_runner(profile: &Profile, ctx: &Context<'_>) -> Vec<Finding> {
 // ── V2 ────────────────────────────────────────────────────────────────────────────────────
 /// ⛔⛔ THE FAIL-OPEN CHECK. See `credprobe`. A host the platform told us to authenticate is
 /// not allowed to come back anonymous.
-fn credential_round_trip(profile: &Profile, ctx: &Context<'_>) -> Vec<Finding> {
+pub fn credential_round_trip(profile: &Profile, ctx: &Context<'_>) -> Vec<Finding> {
     let hosts = profile.credential_hosts();
     let Some(helper) = ctx.cred_helper else {
         return vec![Finding::fatal(
@@ -406,7 +407,9 @@ fn token_claims(
     let mut out = Vec::new();
     let auth = &profile.facts.auth;
 
-    if !claims.has_scope(&auth.scope) {
+    // One scope or several, separated by spaces, and the token must carry every one.
+    let mut wanted = auth.scope.split_whitespace().peekable();
+    if wanted.peek().is_none() || !wanted.all(|scope| claims.has_scope(scope)) {
         out.push(Finding::fatal(
             "TBZL-TOKEN-SCOPE",
             format!(
@@ -436,7 +439,8 @@ fn token_claims(
         )),
         // ⚠ 300s, not 0. A token minted just inside its expiry passes a naive check and then
         // dies during analysis, which reads as a mid-build network fault.
-        Some(s) if s < 300 => out.push(Finding::warn(
+        // A signed-in job gets a new token before the old one ends, so a short life is normal.
+        Some(s) if s < 300 && !signin::needed(profile) => out.push(Finding::warn(
             "TBZL-TOKEN-SOON",
             format!(
                 "the token for {host} expires in {s}s. The helper re-reads the token file on \

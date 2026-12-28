@@ -106,12 +106,14 @@ inputs:
       Path to the file holding the RBE bearer token, written by your token-minting step.
       ⚠ The VARIABLE NAME the credential helper looks up is derived from the endpoint, not
       taken from here — that derivation is the whole point. Only the path is yours.
+      Unused on a plane that signs the job in with its GitHub identity.
     required: false
     default: "/tmp/rbe-token"
   cred-helper-version:
     description: >-
       Immutable `tomato-bazel/cred-helper` release tag.
-      ⛔ NOT OLDER THAN THE DEFAULT, which is the first release to read the `TBZL_*` names.
+      ⛔ NOT OLDER THAN `credhelper-ed57acdab62e`, the first release to read the `TBZL_*` names.
+      A plane that signs the job in needs `credhelper-a366605377a7` or newer.
       This Action exports `TBZL_TOKEN_FILE_<HOST>` and `TBZL_CRED_REQUIRE`. Every helper
       release up to `credhelper-b7a4935d982e` reads the former `FASTVERK_*` names, finds
       nothing under them, and answers anonymously — which the credential probe reports as
@@ -119,7 +121,7 @@ inputs:
       ⛔ NOT `credhelper-latest` either: a rolling tag's bytes change under a pinned Action,
       and its checksum file with them.
     required: false
-    default: "credhelper-ed57acdab62e"
+    default: "credhelper-a366605377a7"
   allow-repo-bazelrc:
     description: >-
       Permit the repository's own .bazelrc to declare remote-execution flags alongside the
@@ -358,7 +360,38 @@ runs:
       env:
         CONFIG_URL: ${{ inputs.config-url }}
 
-    # ── 4. verify, then write ────────────────────────────────────────────────────────────
+    # ── 4. the sign-in, on a plane that has one ──────────────────────────────────────────
+    #
+    # `tbzl-login` belongs to the credential helper: same release, same checksum file, and the
+    # helper runs it from its own folder. Only a plane whose profile says `token_exchange`
+    # needs it, so nobody else pays for the download.
+    - name: Install the sign-in
+      shell: bash
+      run: |
+        set -euo pipefail
+        [ "$("${SETUP}" needs-sign-in --profile "${PROFILE}")" = "true" ] || exit 0
+        dest="$(dirname "${HELPER}")/tbzl-login"
+        case "$(uname -s)/$(uname -m)" in
+          Linux/x86_64)  asset=tbzl-login-linux-amd64 ;;
+          Linux/aarch64) asset=tbzl-login-linux-arm64 ;;
+          Darwin/arm64)  asset=tbzl-login-darwin-arm64 ;;
+          *) echo "::error title=setup-tbzl::tbzl-login has no artifact for $(uname -s)/$(uname -m)"; exit 1 ;;
+        esac
+        # Before the download, so that a release from before the sign-in is named as one.
+        want=$(awk -v a="${asset}" '$NF == a { print $1 }' "${RUNNER_TEMP}/cred-helper-sha256.txt")
+        [ -n "$want" ] || { echo "::error title=setup-tbzl::this plane signs jobs in with ${asset}, which ${CRED_HELPER_TAG} does not have. Use a newer cred-helper-version"; exit 1; }
+        curl -sSL --fail-with-body --retry 3 -o "$dest" \
+          "https://github.com/tomato-bazel/cred-helper/releases/download/${CRED_HELPER_TAG}/${asset}"
+        got=$(shasum -a 256 "$dest" | awk '{ print $1 }')
+        [ "$want" = "$got" ] || { echo "::error title=setup-tbzl::checksum mismatch for ${asset} at ${CRED_HELPER_TAG}: expected ${want}, got ${got}"; exit 1; }
+        chmod +x "$dest"
+      env:
+        SETUP: ${{ steps.bin.outputs.path }}
+        HELPER: ${{ steps.helper.outputs.path }}
+        PROFILE: ${{ steps.profile.outputs.path }}
+        CRED_HELPER_TAG: ${{ inputs.cred-helper-version }}
+
+    # ── 5. verify, then write ────────────────────────────────────────────────────────────
     - name: Configure
       id: configure
       shell: bash
