@@ -119,7 +119,7 @@ fn cache_and_execution_are_not_split_across_hosts() {
         "execution and cache name different hosts; actions upload to one store and execute \
          against another, and the error names the server rather than the client"
     );
-    assert!(ex.contains("boston.rbe.tbzl.dev"), "endpoint must be this plane, got {ex}");
+    assert!(ex.contains("roma-rbe.rbe.tbzl.dev"), "endpoint must be this plane, got {ex}");
 }
 
 /// ⚠ `jobs` MUST NOT BE COPIED FROM THE AWS PROFILE.
