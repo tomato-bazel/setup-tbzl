@@ -118,7 +118,8 @@ such as a Boston lane, goes into `needs` and `may-skip`:
 | `timeout-minutes` | `60` | For each test job |
 
 A repository without a `.bazelversion` gets the version named in the workflow, not the newest
-Bazel. If nothing under `targets` is a test, the job warns and passes.
+Bazel. If nothing under `targets` is a test, the job warns and passes. Buildifier skips
+files that `.gitattributes` marks as `linguist-generated`.
 
 ## ⭐ The problem, and why it is not a documentation problem
 

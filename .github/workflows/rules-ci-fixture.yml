@@ -22,11 +22,12 @@ jobs:
     with:
       repository: tomato-bazel/rules_readme
 
-  # Has none: the exit status of `bazel test` is 4, and that is not a failure.
+  # Has none here: the exit status of `bazel test` is 4, and that is not a failure.
   without-tests:
     uses: ./.github/workflows/rules-ci.yml
     with:
-      repository: tomato-bazel/rules_beam
+      repository: tomato-bazel/rules_readme
+      targets: //readme/...
       macos: false
 
   gate:

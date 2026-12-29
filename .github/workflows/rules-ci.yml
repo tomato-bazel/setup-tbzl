@@ -127,7 +127,11 @@ jobs:
             "https://github.com/bazelbuild/buildtools/releases/download/v${VERSION}/buildifier-linux-amd64"
           echo "${SHA256}  $RUNNER_TEMP/buildifier" | sha256sum -c -
           chmod +x "$RUNNER_TEMP/buildifier"
-          "$RUNNER_TEMP/buildifier" -mode=check -lint=warn -r .
+          # Generated files are what their generator writes. Mark them in .gitattributes:
+          #   foo/defs.bzl linguist-generated
+          git ls-files -z -- '*.bzl' '*.bazel' '*.BUILD' BUILD '*/BUILD' WORKSPACE '*/WORKSPACE' \
+            ':(exclude,attr:linguist-generated)' ':(exclude,attr:linguist-generated=true)' \
+            | xargs -0 "$RUNNER_TEMP/buildifier" -mode=check -lint=warn
 
   # The contract bazel-registry checks every week for all repositories, here for one of them
   # and before the merge. There is no second list of conventions to keep in step.
