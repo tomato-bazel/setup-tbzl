@@ -146,6 +146,7 @@ fn jobs_is_sized_for_a_single_node_not_an_autoscaling_fleet() {
 ///   boston-linux-x64        -> github.com/gnomon-sh
 ///   boston-linux-x64-fv     -> github.com/fastverk
 ///   boston-linux-x64-tbzl   -> github.com/tomato-bazel
+///   boston-linux-x64-leangres -> github.com/leangres (added later)
 ///
 /// A repo whose `runs-on` names another org's set matches NO runner, and GitHub QUEUES THAT JOB
 /// FOREVER rather than failing it — so the mistake reads as a slow build and only surfaces when
@@ -169,6 +170,7 @@ fn runner_label_matches_the_orgs_scale_set() {
             "gnomon-sh" => Some("boston-linux-x64"),
             "fastverk" => Some("boston-linux-x64-fv"),
             "tomato-bazel" => Some("boston-linux-x64-tbzl"),
+            "leangres" => Some("boston-linux-x64-leangres"),
             _ => None,
         }
     };
