@@ -2,14 +2,14 @@ name: Build and test with Roma
 description: Install a pinned Roma release and run its build and test commands
 inputs:
   version:
-    description: Exact Roma release tag
-    required: true
+    description: Exact Roma release tag. Leave out with source and sha256 for the release in pinned-release
+    default: ''
   source:
-    description: Full source commit of the Roma release
-    required: true
+    description: Full source commit of the Roma release, required with version
+    default: ''
   sha256:
-    description: Expected SHA-256 of the archive for this runner
-    required: true
+    description: Expected SHA-256 of the archive for this runner, required with version
+    default: ''
   release-token:
     description: Token with contents read access to tomato-bazel/roma
     required: true
@@ -91,12 +91,6 @@ runs:
           echo "::error::Pass a token with read access to the Roma repository."
           exit 1
         fi
-        if [[ ! "$ROMA_VERSION" =~ ^v[0-9][A-Za-z0-9._+-]*$ ||
-              ! "$ROMA_SOURCE" =~ ^[a-f0-9]{40}$ ||
-              ! "$ROMA_SHA256" =~ ^[a-f0-9]{64}$ ]]; then
-          echo "::error::Provide an exact release tag, source commit, and archive SHA-256."
-          exit 1
-        fi
         case "$(uname -s)/$(uname -m)" in
           Linux/x86_64) platform=linux-amd64 ;;
           Linux/aarch64) platform=linux-arm64 ;;
@@ -104,6 +98,18 @@ runs:
           Darwin/arm64) platform=darwin-arm64 ;;
           *) echo "::error::Unsupported Roma runner platform."; exit 1 ;;
         esac
+        if [[ -z "$ROMA_VERSION$ROMA_SOURCE$ROMA_SHA256" ]]; then
+          pinned() { sed -n "s/^$1=//p" "$GITHUB_ACTION_PATH/pinned-release"; }
+          ROMA_VERSION=$(pinned version)
+          ROMA_SOURCE=$(pinned source)
+          ROMA_SHA256=$(pinned "$platform")
+        fi
+        if [[ ! "$ROMA_VERSION" =~ ^v[0-9][A-Za-z0-9._+-]*$ ||
+              ! "$ROMA_SOURCE" =~ ^[a-f0-9]{40}$ ||
+              ! "$ROMA_SHA256" =~ ^[a-f0-9]{64}$ ]]; then
+          echo "::error::Provide an exact release tag, source commit, and archive SHA-256 together, or none of them."
+          exit 1
+        fi
         dir=$(mktemp -d "$RUNNER_TEMP/roma.XXXXXX")
         archive="roma-${ROMA_VERSION}-${platform}.tar.gz"
         if ! gh release download "$ROMA_VERSION" --repo tomato-bazel/roma \
