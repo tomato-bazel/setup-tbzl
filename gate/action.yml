@@ -1,0 +1,38 @@
+name: Require every job
+description: Fail unless every job this one needs has passed, so that one check stands for all of them
+inputs:
+  needs:
+    description: The needs context of the calling job, as JSON
+    required: true
+  may-skip:
+    description: Jobs that are allowed to be skipped, separated by spaces
+    default: ''
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      env:
+        NEEDS: ${{ inputs.needs }}
+        MAY_SKIP: ${{ inputs.may-skip }}
+      run: |
+        set -euo pipefail
+        # GitHub counts a skipped job as passed when it is a required check. Here a job may
+        # only be skipped if the caller says so by name.
+        jq -r 'to_entries[] | "\(.key) \(.value.result)"' <<< "$NEEDS" > "$RUNNER_TEMP/gate-results"
+        if [ ! -s "$RUNNER_TEMP/gate-results" ]; then
+          echo "::error title=rules gate::needs is empty, so this gate checks nothing."
+          exit 1
+        fi
+        failed=0
+        while read -r job result; do
+          verdict=ok
+          if [ "$result" = skipped ] && [[ " $MAY_SKIP " == *" $job "* ]]; then
+            verdict='ok, may be skipped'
+          elif [ "$result" != success ]; then
+            verdict='not ok'
+            failed=1
+            echo "::error title=rules gate::$job: $result"
+          fi
+          echo "$job: $result ($verdict)"
+        done < "$RUNNER_TEMP/gate-results"
+        exit "$failed"

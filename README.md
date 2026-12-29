@@ -61,6 +61,65 @@ A profile for such a plane says:
 
 ---
 
+## The CI of a rules repository
+
+[`rules-ci.yml`](.github/workflows/rules-ci.yml) is a reusable workflow with the checks
+every `rules_*` repository runs: `bazel test //...` on Linux and macOS, buildifier, and the
+convention contract from `rules_tomato`. [`gate`](gate/action.yml) turns the result of all
+jobs into one check. This is the whole `ci.yml` of a repository that needs nothing else:
+
+```yaml
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  rules:
+    uses: tomato-bazel/setup-tbzl/.github/workflows/rules-ci.yml@v1
+
+  gate:
+    name: rules gate
+    if: always()
+    needs: [rules]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: tomato-bazel/setup-tbzl/gate@v1
+        with:
+          needs: ${{ toJSON(needs) }}
+```
+
+Require `rules gate` in branch protection, and only that. A repository with jobs of its own
+adds them to `needs`, and the name stays the same. A job that doesn't run on pull requests,
+such as a Boston lane, goes into `needs` and `may-skip`:
+
+```yaml
+      - uses: tomato-bazel/setup-tbzl/gate@v1
+        with:
+          needs: ${{ toJSON(needs) }}
+          may-skip: roma
+```
+
+| Input of `rules-ci.yml` | Default | |
+| --- | --- | --- |
+| `targets` | `//...` | What to test, separated by spaces |
+| `bazel-flags` | | More flags for `bazel test` |
+| `macos` | `true` | Turn off only for rules that can't work there |
+| `linux-packages` | | Ubuntu packages the tests need |
+| `timeout-minutes` | `60` | For each test job |
+
+A repository without a `.bazelversion` gets the version named in the workflow, not the newest
+Bazel. If nothing under `targets` is a test, the job warns and passes.
+
 ## ⭐ The problem, and why it is not a documentation problem
 
 A consumer of this plane currently has to get **eight** values right, and most of
