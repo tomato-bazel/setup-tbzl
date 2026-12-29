@@ -121,6 +121,24 @@ A repository without a `.bazelversion` gets the version named in the workflow, n
 Bazel. If nothing under `targets` is a test, the job warns and passes. Buildifier skips
 files that `.gitattributes` marks as `linguist-generated`.
 
+### Building with Roma
+
+`setup-tbzl/roma` installs a Roma release, checks it, and runs `roma build` and `roma test`.
+Without a version it takes the release named in [`roma/pinned-release`](roma/pinned-release),
+so moving every repository to a new Roma is one change here:
+
+```yaml
+      - uses: tomato-bazel/setup-tbzl/roma@v1
+        with:
+          release-token: ${{ steps.roma_read.outputs.token }} # may read tomato-bazel/roma
+          resolve-native-modules: 'true'
+          build-args: //...
+          test-args: //...
+```
+
+To try another release in one repository, pass `version`, `source` and `sha256` together.
+A version without its checksum fails.
+
 ## ⭐ The problem, and why it is not a documentation problem
 
 A consumer of this plane currently has to get **eight** values right, and most of

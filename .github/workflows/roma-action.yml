@@ -13,6 +13,15 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           persist-credentials: false
+      - name: Check the pinned release
+        shell: bash
+        run: |
+          set -euo pipefail
+          grep -v '^#' roma/pinned-release | cut -d= -f1 |
+            diff <(printf '%s\n' version source linux-amd64 linux-arm64 darwin-amd64 darwin-arm64) -
+          grep -Eq '^version=v[0-9][A-Za-z0-9._+-]*$' roma/pinned-release
+          grep -Eq '^source=[a-f0-9]{40}$' roma/pinned-release
+          [[ $(grep -Ec '^(linux|darwin)-(amd64|arm64)=[a-f0-9]{64}$' roma/pinned-release) == 4 ]]
       - name: Create an archive and mock release download
         id: fixture
         shell: bash
@@ -101,10 +110,31 @@ jobs:
           sha256: ${{ steps.fixture.outputs.sha256 }}
           release-token: fixture-token
           workspace: ..
+      - name: Reject a version without its source and checksum
+        id: partial
+        if: github.event.pull_request.head.repo.full_name == github.repository
+        continue-on-error: true
+        uses: ./roma
+        with:
+          version: v1.2.3
+          release-token: fixture-token
+      - name: Pin the fixture as the default release
+        env:
+          SOURCE: ${{ steps.fixture.outputs.source }}
+          SHA256: ${{ steps.fixture.outputs.sha256 }}
+        run: printf 'version=v1.2.3\nsource=%s\nlinux-amd64=%s\n' "$SOURCE" "$SHA256" > roma/pinned-release
+      - name: Use the pinned release when none is named
+        if: github.event.pull_request.head.repo.full_name == github.repository
+        uses: ./roma
+        with:
+          release-token: fixture-token
+          build-args: //:pinned
+          test-args: //:pinned
       - name: Require the expected commands and failure
         if: github.event.pull_request.head.repo.full_name == github.repository
         env:
           OUTSIDE_OUTCOME: ${{ steps.outside.outcome }}
+          PARTIAL_OUTCOME: ${{ steps.partial.outcome }}
           OUTCOME: ${{ steps.negative.outcome }}
           SOURCES: ${{ steps.native.outputs.module-sources }}
           GO_CACHE_ROOT: ${{ steps.native.outputs.go-cache-root }}
@@ -112,6 +142,7 @@ jobs:
           set -eu
           test "$OUTCOME" = failure
           test "$OUTSIDE_OUTCOME" = failure
+          test "$PARTIAL_OUTCOME" = failure
           test -d "$SOURCES"
           [[ "$GO_CACHE_ROOT" == "$RUNNER_TEMP"/roma-go.* ]]
           for _ in 1 2; do
@@ -121,8 +152,9 @@ jobs:
             printf 'build //:build\ntest //:test\nbuild //...\ntest //:fail\n'
             printf 'modules --resolve --include-builtin --out %s --registry https://registry.tbzl.dev/ --registry https://bcr.bazel.build/\n' "${SOURCES%/external}"
             printf 'build --fetched %s //...\ntest --fetched %s //...\n' "$SOURCES" "$SOURCES"
+            printf 'build //:pinned\ntest //:pinned\n'
           } | diff - "$RUNNER_TEMP/roma-fixture/commands"
           checkout=$(cd -- "$GITHUB_WORKSPACE" && pwd -P)
           nested="$checkout/fixture module"
-          printf '%s\n' "$checkout" "$checkout" "$checkout" "$checkout" "$nested" "$nested" "$nested" |
+          printf '%s\n' "$checkout" "$checkout" "$checkout" "$checkout" "$nested" "$nested" "$nested" "$checkout" "$checkout" |
             diff - "$RUNNER_TEMP/roma-fixture/directories"

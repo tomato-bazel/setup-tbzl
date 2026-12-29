@@ -1,0 +1,9 @@
+# The Roma release that workflows get when they name none. To move every repository to a new
+# release, change this file; the values are on the release's page in tomato-bazel/roma.
+# Try a new release first: pass version, source and sha256 in two or three repositories.
+version=v0.1.0-alpha.8
+source=b846174b84f157193fb6f14d41f70abf86146d27
+linux-amd64=eecf92ab1f1fd1238db9fd9358ed9d6fbb94ad690c20b082a034d0ab1571f863
+linux-arm64=d311667e0103c2c38b6d5e275d33dc4c6f906535d50996b48a7c130d4dab1573
+darwin-amd64=7ab38bf58e573181376cf19c9b89ff9c33b909010ff28b8a1df7a33febb38baa
+darwin-arm64=ab137aba8b7c336f9408ca219e9479a1b97eba3aad3bd4f54ef61cde57215b15
