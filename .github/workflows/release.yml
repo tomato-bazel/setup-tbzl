@@ -46,6 +46,10 @@ on:
       - 'MODULE.bazel'
       - '.bazelrc'
       - 'tools/**'
+      # Consumers run these from `v1` too, so a change to one alone has to move it.
+      - 'gate/**'
+      - 'roma/**'
+      - '.github/workflows/rules-ci.yml'
       - '.github/workflows/release.yml'
   workflow_dispatch:
 

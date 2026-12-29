@@ -1,0 +1,175 @@
+# The checks every rules repository runs. One copy, so a fix here is a fix in all of them.
+#
+#   jobs:
+#     rules:
+#       uses: tomato-bazel/setup-tbzl/.github/workflows/rules-ci.yml@v1
+#     gate:
+#       name: rules gate
+#       if: always()
+#       needs: [rules]
+#       runs-on: ubuntu-latest
+#       steps:
+#         - uses: tomato-bazel/setup-tbzl/gate@v1
+#           with:
+#             needs: ${{ toJSON(needs) }}
+#
+# `rules gate` is the one check to require in branch protection, in every repository. A
+# repository with jobs of its own adds them to `needs`, so the required name never changes.
+# The registry reads the same name before it admits a release (bazel-registry,
+# tools/admission/check.py).
+
+name: rules-ci
+
+on:
+  workflow_call:
+    inputs:
+      targets:
+        description: What to build and test, separated by spaces.
+        type: string
+        default: //...
+      bazel-flags:
+        description: More flags for `bazel test`, separated by spaces.
+        type: string
+        default: ''
+      macos:
+        description: Also test on macOS. Turn off only for rules that can't work there.
+        type: boolean
+        default: true
+      linux-packages:
+        description: Ubuntu packages the tests need, separated by spaces.
+        type: string
+        default: ''
+      timeout-minutes:
+        description: Limit for each test job.
+        type: number
+        default: 60
+      repository:
+        description: Another repository to check. Only for testing this workflow.
+        type: string
+        default: ''
+
+permissions:
+  contents: read
+
+env:
+  # For repositories without a .bazelversion. Without this, bazelisk takes the newest Bazel,
+  # so the same commit can pass today and fail after a Bazel release.
+  BAZEL_VERSION: 9.1.0
+
+jobs:
+  test:
+    name: bazel test (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: ${{ inputs.timeout-minutes }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: ${{ inputs.macos && fromJSON('["ubuntu-latest", "macos-latest"]') || fromJSON('["ubuntu-latest"]') }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0
+        with:
+          repository: ${{ inputs.repository || github.repository }}
+          persist-credentials: false
+      - name: Choose the Bazel version
+        shell: bash
+        run: |
+          if [ -f .bazelversion ]; then
+            echo "Bazel $(head -1 .bazelversion), from .bazelversion"
+          else
+            echo "USE_BAZEL_VERSION=${BAZEL_VERSION}" >> "$GITHUB_ENV"
+            echo "Bazel ${BAZEL_VERSION}, the default of rules-ci: there is no .bazelversion"
+          fi
+      - uses: bazel-contrib/setup-bazel@663f88d97adf17db2523a5b385d9407a562e5551  # 0.13.0
+        with:
+          bazelisk-cache: true
+          disk-cache: rules-ci-${{ matrix.os }}
+          repository-cache: true
+      - name: Install Ubuntu packages
+        if: inputs.linux-packages != '' && runner.os == 'Linux'
+        env:
+          PACKAGES: ${{ inputs.linux-packages }}
+        run: |
+          read -ra packages <<< "$PACKAGES"
+          sudo apt-get update -q
+          sudo apt-get install -qy --no-install-recommends "${packages[@]}"
+      - name: Build and test
+        shell: bash
+        env:
+          TARGETS: ${{ inputs.targets }}
+          FLAGS: ${{ inputs.bazel-flags }}
+        run: |
+          read -ra targets <<< "$TARGETS"
+          read -ra flags <<< "$FLAGS"
+          status=0
+          bazel test --test_output=errors --keep_going ${flags[@]+"${flags[@]}"} -- "${targets[@]}" || status=$?
+          # 4: everything was built, and none of it is a test.
+          if [ "$status" = 4 ]; then
+            echo "::warning title=No tests::${TARGETS} builds, but has no test targets."
+            exit 0
+          fi
+          exit "$status"
+
+  buildifier:
+    name: buildifier
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0
+        with:
+          repository: ${{ inputs.repository || github.repository }}
+          persist-credentials: false
+      - name: Check formatting and lint
+        env:
+          VERSION: 7.3.1
+          SHA256: 5474cc5128a74e806783d54081f581662c4be8ae65022f557e9281ed5dc88009
+        run: |
+          curl -sSL --fail-with-body --retry 3 -o "$RUNNER_TEMP/buildifier" \
+            "https://github.com/bazelbuild/buildtools/releases/download/v${VERSION}/buildifier-linux-amd64"
+          echo "${SHA256}  $RUNNER_TEMP/buildifier" | sha256sum -c -
+          chmod +x "$RUNNER_TEMP/buildifier"
+          # Generated files are what their generator writes. Mark them in .gitattributes:
+          #   foo/defs.bzl linguist-generated
+          git ls-files -z -- '*.bzl' '*.bazel' '*.BUILD' BUILD '*/BUILD' WORKSPACE '*/WORKSPACE' \
+            ':(exclude,attr:linguist-generated)' ':(exclude,attr:linguist-generated=true)' \
+            | xargs -0 "$RUNNER_TEMP/buildifier" -mode=check -lint=warn
+
+  # The contract bazel-registry checks every week for all repositories, here for one of them
+  # and before the merge. There is no second list of conventions to keep in step.
+  conventions:
+    name: conventions
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      # Pinned, so that a change to the contract can't turn every repository red by itself.
+      REGISTRY_REF: e925c836b3be7ea3e5c9cb0cda6b71c1512a4463
+      CONTRACT_REF: 7753443032576bc6d8f5bbb42b0d57c5b156512e
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0
+        with:
+          repository: ${{ inputs.repository || github.repository }}
+          path: repos/module
+          persist-credentials: false
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0
+        with:
+          repository: tomato-bazel/bazel-registry
+          ref: ${{ env.REGISTRY_REF }}
+          path: registry
+          sparse-checkout: tools/graph
+          persist-credentials: false
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0
+        with:
+          repository: tomato-bazel/rules_tomato
+          ref: ${{ env.CONTRACT_REF }}
+          path: contract
+          sparse-checkout: conventions
+          persist-credentials: false
+      - name: Check the convention contract
+        run: |
+          python3 -m venv "$RUNNER_TEMP/venv"
+          "$RUNNER_TEMP/venv/bin/pip" install -q pyshacl==0.40.2
+          python3 registry/tools/graph/graph.py --repos-root repos --out "$RUNNER_TEMP/graph"
+          "$RUNNER_TEMP/venv/bin/python" registry/tools/graph/conformance.py \
+            --data "$RUNNER_TEMP/graph/ecosystem.ttl" \
+            --shapes contract/conventions/conventions.shacl.ttl \
+            --baseline /dev/null \
+            --summary "$GITHUB_STEP_SUMMARY"

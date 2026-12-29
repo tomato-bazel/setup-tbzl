@@ -1,0 +1,83 @@
+# Runs rules-ci.yml and the gate as a rules repository would, before `v1` moves to them.
+name: rules-ci fixture
+
+on:
+  pull_request:
+    paths:
+      - gate/**
+      - .github/workflows/rules-ci.yml
+      - .github/workflows/rules-ci-fixture.yml
+
+permissions:
+  contents: read
+
+concurrency:
+  group: rules-ci-fixture-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # Has tests, on both systems.
+  with-tests:
+    uses: ./.github/workflows/rules-ci.yml
+    with:
+      repository: tomato-bazel/rules_readme
+
+  # Has none here: the exit status of `bazel test` is 4, and that is not a failure.
+  without-tests:
+    uses: ./.github/workflows/rules-ci.yml
+    with:
+      repository: tomato-bazel/rules_readme
+      targets: //readme/...
+      macos: false
+
+  gate:
+    name: rules gate
+    if: always()
+    needs: [with-tests, without-tests]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: ./gate
+        with:
+          needs: ${{ toJSON(needs) }}
+
+  gate-refuses:
+    name: the gate refuses anything but success
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0
+        with:
+          persist-credentials: false
+      - id: failure
+        continue-on-error: true
+        uses: ./gate
+        with:
+          needs: '{"a": {"result": "success"}, "b": {"result": "failure"}}'
+      - id: cancelled
+        continue-on-error: true
+        uses: ./gate
+        with:
+          needs: '{"a": {"result": "cancelled"}}'
+          may-skip: a
+      - id: skipped
+        continue-on-error: true
+        uses: ./gate
+        with:
+          needs: '{"a": {"result": "skipped"}}'
+          may-skip: ab b
+      - id: empty
+        continue-on-error: true
+        uses: ./gate
+        with:
+          needs: '{}'
+      - id: allowed
+        uses: ./gate
+        with:
+          needs: '{"a": {"result": "success"}, "b": {"result": "skipped"}}'
+          may-skip: c b
+      - name: Require four refusals
+        env:
+          OUTCOMES: ${{ steps.failure.outcome }} ${{ steps.cancelled.outcome }} ${{ steps.skipped.outcome }} ${{ steps.empty.outcome }}
+        run: test "$OUTCOMES" = 'failure failure failure failure'
