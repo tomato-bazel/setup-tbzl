@@ -141,7 +141,7 @@ jobs:
     timeout-minutes: 10
     env:
       # Pinned, so that a change to the contract can't turn every repository red by itself.
-      REGISTRY_REF: e925c836b3be7ea3e5c9cb0cda6b71c1512a4463
+      REGISTRY_REF: c2aa71c8d7fede362e9cbe006bef905a85969a99
       CONTRACT_REF: 7753443032576bc6d8f5bbb42b0d57c5b156512e
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0
