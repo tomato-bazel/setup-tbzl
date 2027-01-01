@@ -64,8 +64,8 @@ A profile for such a plane says:
 ## The CI of a rules repository
 
 [`rules-ci.yml`](.github/workflows/rules-ci.yml) is a reusable workflow with the checks
-every `rules_*` repository runs: `bazel test //...` on Linux and macOS, buildifier, and the
-convention contract from `rules_tomato`. [`gate`](gate/action.yml) turns the result of all
+every `rules_*` repository runs: `bazel test //...` on Linux and macOS, buildifier, the
+convention contract from `rules_tomato`, and a count of hand-written code. [`gate`](gate/action.yml) turns the result of all
 jobs into one check. This is the whole `ci.yml` of a repository that needs nothing else:
 
 ```yaml
@@ -120,6 +120,28 @@ such as a Boston lane, goes into `needs` and `may-skip`:
 A repository without a `.bazelversion` gets the version named in the workflow, not the newest
 Bazel. If nothing under `targets` is a test, the job warns and passes. Buildifier skips
 files that `.gitattributes` marks as `linguist-generated`.
+
+### Shared parts instead of hand-written code
+
+A pull request fails when it adds one more of these to a rules repository:
+
+| Job | Use instead |
+| --- | --- |
+| Download a tool in a repository rule | `rules_github` for a GitHub release, or Bazel's `http_archive` |
+| Work out the host's operating system or processor | `repo_utils.platform` from `@bazel_lib//lib:repo_utils.bzl` |
+| Find runfiles in a shell script | `BASH_RLOCATION_FUNCTION` from `@bazel_lib//lib:paths.bzl` |
+| Compare generated code with a contract | `jsonschema_plugin_contract_test` from `rules_jsonschema` |
+
+What a repository already has may stay, and moving it to another file is fine. Files for tests
+and examples don't count. A new launcher script is only noted, because there is no shared
+launcher yet. If the shared part doesn't fit, say why on the line or right above it:
+
+```starlark
+# handwritten: the address is signed, so http_archive can't know it
+rctx.download(url = url)
+```
+
+The script is `tools/graph/handwritten.py` in `bazel-registry`.
 
 ### Building with Roma
 

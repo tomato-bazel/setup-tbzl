@@ -141,13 +141,14 @@ jobs:
     timeout-minutes: 10
     env:
       # Pinned, so that a change to the contract can't turn every repository red by itself.
-      REGISTRY_REF: c2aa71c8d7fede362e9cbe006bef905a85969a99
+      REGISTRY_REF: 77081d97dbb98e832a40c04f2688e392f36a121a
       CONTRACT_REF: 7753443032576bc6d8f5bbb42b0d57c5b156512e
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0
         with:
           repository: ${{ inputs.repository || github.repository }}
           path: repos/module
+          fetch-depth: 2 # the count of hand-written code compares with the commit before
           persist-credentials: false
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0
         with:
@@ -172,4 +173,14 @@ jobs:
             --data "$RUNNER_TEMP/graph/ecosystem.ttl" \
             --shapes contract/conventions/conventions.shacl.ttl \
             --baseline /dev/null \
+            --summary "$GITHUB_STEP_SUMMARY"
+      # Fails when a pull request adds another tool download, platform check, runfiles lookup
+      # or contract test of its own. Each of them has a shared part. New launcher scripts are
+      # only noted, because there is no shared launcher yet.
+      - name: Check for new hand-written code
+        if: ${{ !cancelled() }}
+        run: |
+          python3 registry/tools/graph/handwritten.py \
+            --repo repos/module \
+            --base 'HEAD^1' \
             --summary "$GITHUB_STEP_SUMMARY"
