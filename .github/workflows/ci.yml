@@ -304,6 +304,57 @@ jobs:
             || { echo "::error::the pinned helper answered for rbe.tbzl.dev with NO token — it is not reading TBZL_CRED_REQUIRE"; exit 1; }
           echo "::notice::the pinned helper serves the token under ${var} and refuses without it"
 
+  # What a repository that names only its tenant gets, for every team and for a name no team has.
+  # One job each: the first call leaves TBZL_PROFILE behind, and a second call would reuse it.
+  profile-from-the-release:
+    name: profile of ${{ matrix.tenant }} without config-url
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { tenant: gnomon-sh, label: boston-linux-x64 }
+          - { tenant: fastverk, label: boston-linux-x64-fv }
+          - { tenant: tomato-bazel, label: boston-linux-x64-tbzl }
+          - { tenant: leangres, label: boston-linux-x64-leangres }
+          - { tenant: nobody, label: "" }
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0
+      - uses: bazel-contrib/setup-bazel@663f88d97adf17db2523a5b385d9407a562e5551  # 0.13.0
+        with:
+          bazelisk-cache: true
+          disk-cache: true
+      - name: Build the binary the Action will exec
+        run: |
+          set -euo pipefail
+          bazel build //:tbzl-setup
+          cp bazel-bin/tbzl-setup "${RUNNER_TEMP}/tbzl-setup"
+          echo "TBZL_SETUP_BIN=${RUNNER_TEMP}/tbzl-setup" >> "$GITHUB_ENV"
+      - name: Resolve with the tenant alone
+        id: resolve
+        continue-on-error: ${{ matrix.tenant == 'nobody' }}
+        uses: ./
+        with:
+          tenant: ${{ matrix.tenant }}
+          phase: resolve
+          skip-reachability: "true"
+      - name: The profile is that team's, or the step failed
+        env:
+          OUTCOME: ${{ steps.resolve.outcome }}
+          TENANT: ${{ matrix.tenant }}
+          LABEL: ${{ matrix.label }}
+        run: |
+          set -euo pipefail
+          if [ "$TENANT" = nobody ]; then
+            [ "$OUTCOME" = failure ] || { echo "::error::an unknown tenant was accepted"; exit 1; }
+            [ -z "${TBZL_PROFILE:-}" ] || { echo "::error::an unknown tenant left a profile behind"; exit 1; }
+            exit 0
+          fi
+          jq -e --arg t "$TENANT" --arg l "$LABEL" \
+            '.tenant == $t and .plane == "tbzl-boston" and .facts.runner_label == $l' "$TBZL_PROFILE"
+          test -n "$RBE_TOKEN_URL"
+          test -n "$RBE_TOKEN_SCOPE"
+
   # ⛔ THE RELEASE BUILD, ON THE RELEASE'S RUNNER, BEFORE THE MERGE THAT RUNS THE RELEASE.
   #
   # release.yml is the only workflow here that needs macOS, and it runs only on a push to main

@@ -199,3 +199,32 @@ fn runner_label_matches_the_orgs_scale_set() {
     // ⚠ An empty fixtures glob would pass every assertion above by never running one.
     assert!(checked >= 3, "expected at least three boston profiles (one per org), walked {checked}");
 }
+
+/// Without a `config-url`, `action.yml` finds a team's profile by these two lines, read with
+/// `grep -x`. A profile written in another layout would be valid and never found, and a second
+/// one for the same team would make the Action refuse both.
+#[test]
+fn the_action_finds_exactly_one_profile_for_each_team() {
+    let root = std::env::var("TBZL_SETUP_SRCDIR")
+        .map(PathBuf::from)
+        .unwrap_or_else(|_| PathBuf::from(env!("CARGO_MANIFEST_DIR")));
+    let mut teams = std::collections::BTreeSet::new();
+    for e in std::fs::read_dir(root.join("tests/fixtures")).expect("fixtures unreadable") {
+        let path = e.expect("dir entry").path();
+        let name = path.file_name().unwrap().to_string_lossy().to_string();
+        if !name.starts_with("tbzl-boston") {
+            continue;
+        }
+        let text = std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{name}: {e}"));
+        let p = tbzl_setup::protocol::Profile::parse(text.as_bytes())
+            .unwrap_or_else(|e| panic!("{name} does not parse: {e}"));
+        for want in [
+            format!("  \"tenant\": \"{}\",", p.tenant),
+            format!("  \"plane\": \"{}\",", p.plane),
+        ] {
+            assert!(text.lines().any(|l| l == want), "{name} has no line {want:?}");
+        }
+        assert!(teams.insert(p.tenant.clone()), "{name}: a second profile for {:?}", p.tenant);
+    }
+    assert!(teams.len() >= 4, "walked only {teams:?}");
+}
