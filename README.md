@@ -234,6 +234,11 @@ That is the whole contract. `v1` moves to each release, so you get fixes and new
 flags **without changing anything on your end**. If you want to freeze an exact
 version, pin `v1.Y.Z` — those are immutable and never rewritten.
 
+A commit SHA is the stricter pin, because a tag can be moved. The commit of a
+release holds the settings files and the checksums of both programs the Action
+downloads, so nothing it runs can change under it. That holds with the default
+`cred-helper-version` and without `config-url`.
+
 ⭐ **`main` is source; releases are tags.** `action.yml` on `main` carries
 `SETUP_TAG: __RELEASE_TAG__`, not a real pin. On merge, `release.yml` publishes
 an immutable `setuptbzl-<sha>` release, substitutes that tag into `action.yml`,

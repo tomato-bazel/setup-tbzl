@@ -233,8 +233,13 @@ runs:
         # a network problem.
         curl -sSL --fail-with-body --retry 3 --retry-connrefused \
              -o "$dest" "${base}/${asset}"
-        curl -sSL --fail-with-body --retry 3 -o "${RUNNER_TEMP}/sha256.txt" \
-             "${base}/tbzl-setup-sha256.txt"
+        # ⛔ THE CHECKSUMS COME FROM THIS COMMIT, NOT FROM THE RELEASE. This program reads the
+        # profile and exports RBE_TOKEN_URL, the address a workflow then sends its client secret
+        # to. A checksum file beside the program proves only that both came from one place:
+        # whoever can replace one can replace the other, and a workflow pinned to a commit
+        # would not notice. `release.yml` writes this file into the release commit.
+        sums="${GITHUB_ACTION_PATH}/checksums/${SETUP_TAG}.txt"
+        [ -s "$sums" ] || { echo "::error title=setup-tbzl::this commit of the Action holds no checksums for ${SETUP_TAG}. Use a release: tomato-bazel/setup-tbzl@v1"; exit 1; }
         # ⛔ COMPARE TWO HEX STRINGS. DO NOT REBUILD A CHECKSUM FILE WITH sed.
         #
         # The previous version did, and it failed 100% of the time — on Linux AND macOS — for
@@ -256,8 +261,8 @@ runs:
         # Extracting the field and comparing strings has no whitespace surface at all, and it
         # distinguishes "no checksum published" from "checksum did not match" instead of
         # reporting both as `FAILED open or read`.
-        want=$(awk -v a="${asset}" '$NF == a { print $1 }' "${RUNNER_TEMP}/sha256.txt")
-        [ -n "$want" ] || { echo "::error title=setup-tbzl::${SETUP_TAG} publishes no checksum for ${asset} — the release is incomplete. A half-published release looks complete from every angle except its asset list"; exit 1; }
+        want=$(awk -v a="${asset}" '$NF == a { print $1 }' "$sums")
+        [ -n "$want" ] || { echo "::error title=setup-tbzl::this commit holds no checksum for ${asset} at ${SETUP_TAG}"; exit 1; }
         got=$(shasum -a 256 "$dest" | awk '{ print $1 }')
         [ "$want" = "$got" ] || { echo "::error title=setup-tbzl::checksum mismatch for ${asset} at ${SETUP_TAG}: expected ${want}, got ${got}"; exit 1; }
         chmod +x "$dest"
@@ -280,7 +285,7 @@ runs:
         # "latest" there installed the OLDEST binary.
         #
         # A consumer pins `setup-tbzl@v1`, which resolves to a commit pinning an immutable
-        # release, which pins the binary by sha256 — one pin, three layers.
+        # release, and holds the sha256 of its binaries — one pin, three layers.
         SETUP_TAG: __RELEASE_TAG__
 
     # ── 2. the credential helper ─────────────────────────────────────────────────────────
@@ -310,8 +315,18 @@ runs:
         #
         # ⚠ AND THIS IS THE BINARY THAT HANDLES THE BEARER TOKEN. If either download deserved
         # the check more, it was this one.
-        curl -sSL --fail-with-body --retry 3 -o "${RUNNER_TEMP}/cred-helper-sha256.txt" \
-          "${base}/cred-helper-sha256.txt"
+        #
+        # ⭐ FOR THE DEFAULT RELEASE THE CHECKSUMS ARE IN THIS REPOSITORY, for the reason the step
+        # above gives. A workflow that names another `cred-helper-version` gets that release's own
+        # checksum file, which catches a broken download and not a replaced release.
+        sums="${GITHUB_ACTION_PATH}/checksums/${CRED_HELPER_TAG}.txt"
+        if [ -s "$sums" ]; then
+          cp "$sums" "${RUNNER_TEMP}/cred-helper-sha256.txt"
+        else
+          echo "::warning title=setup-tbzl::this release of the Action holds no checksums for ${CRED_HELPER_TAG}, so it checks the download against the file in that release"
+          curl -sSL --fail-with-body --retry 3 -o "${RUNNER_TEMP}/cred-helper-sha256.txt" \
+            "${base}/cred-helper-sha256.txt"
+        fi
         want=$(awk -v a="${asset}" '$NF == a { print $1 }' "${RUNNER_TEMP}/cred-helper-sha256.txt")
         [ -n "$want" ] || { echo "::error title=setup-tbzl::${CRED_HELPER_TAG} publishes no checksum for ${asset}"; exit 1; }
         got=$(shasum -a 256 "$dest" | awk '{ print $1 }')
