@@ -1,0 +1,95 @@
+# Builds real rule repositories with the Roma release in roma/pinned-release.
+#
+# Repositories use `setup-tbzl/roma@v1`, so a new release reaches all of them when `v1` moves.
+# release.yml calls this first and moves `v1` only if it passes.
+name: Roma trial
+on:
+  pull_request:
+    paths:
+      - roma/**
+      - .github/workflows/roma-trial.yml
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  changed:
+    name: Compare with v1
+    # A pull request from a fork has no token for the Roma release.
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    outputs:
+      roma: ${{ steps.compare.outputs.roma }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      # Against `v1`, not the previous commit: after a failed trial, a later merge that leaves
+      # roma/ alone must not publish the version that failed.
+      - id: compare
+        shell: bash
+        env:
+          EVENT: ${{ github.event_name }}
+        run: |
+          set -euo pipefail
+          git fetch -q --depth=1 origin refs/tags/v1
+          if [[ "$EVENT" == pull_request ]] || ! git diff --quiet FETCH_HEAD HEAD -- roma; then
+            echo "roma=true" >> "$GITHUB_OUTPUT"
+          fi
+
+  build:
+    name: ${{ matrix.repository }}
+    needs: changed
+    if: needs.changed.outputs.roma == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        # npm packages, compiled tools with generated docs, and a prebuilt binary.
+        repository: [rules_vite, rules_gitlab, rules_helm]
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          repository: tomato-bazel/${{ matrix.repository }}
+          path: consumer
+          persist-credentials: false
+      - name: Mint Roma release-read token
+        id: roma_read
+        uses: actions/create-github-app-token@fee1f7d63c2ff003460e3d139729b119787bc349
+        with:
+          app-id: ${{ secrets.TBZL_CI_APP_ID }}
+          private-key: ${{ secrets.TBZL_CI_APP_PRIVATE_KEY }}
+          owner: tomato-bazel
+          repositories: roma
+          permission-contents: read
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3
+        with:
+          distribution: temurin
+          java-version: '25'
+      - name: Build and test with the pinned Roma release
+        uses: ./roma
+        env:
+          PATH: ${{ env.JAVA_HOME }}/bin:/usr/bin:/bin
+          CC: /usr/bin/gcc
+          BAZEL_BINDIR: '.'
+          ROMA_REPOSITORY_INPUT_ROOTS: /usr/bin:/usr/lib:/usr/include:/usr/local/include
+        with:
+          release-token: ${{ steps.roma_read.outputs.token }}
+          workspace: consumer
+          resolve-native-modules: 'true'
+          registries: |
+            https://registry.tbzl.dev
+            https://bcr.bazel.build
+          build-args: |
+            --define
+            @protobuf//bazel/toolchains:prefer_prebuilt_protoc=true
+            //...
+          test-args: |
+            --define
+            @protobuf//bazel/toolchains:prefer_prebuilt_protoc=true
+            //...

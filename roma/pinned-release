@@ -1,6 +1,6 @@
-# The Roma release that workflows get when they name none. To move every repository to a new
-# release, change this file; the values are on the release's page in tomato-bazel/roma.
-# Try a new release first: pass version, source and sha256 in two or three repositories.
+# The Roma release that workflows get when they name none. To move every repository that uses
+# `setup-tbzl/roma@v1` to a new release, change this file; the values are on the release's page
+# in tomato-bazel/roma. roma-trial.yml builds three repositories with it before `v1` moves.
 version=v0.1.0-alpha.9
 source=9a2af77ba235f37b6f9be5d4876e4d594a963562
 linux-amd64=d9a3fc82c05d319ea857595e027d959beb7452df2c1ecee4f836ed029831267a

@@ -63,7 +63,16 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  # `v1` carries the Roma release that every repository using `setup-tbzl/roma@v1` builds with.
+  roma-trial:
+    permissions:
+      contents: read
+    uses: ./.github/workflows/roma-trial.yml
+    secrets: inherit
+
   publish:
+    needs: roma-trial
+    if: ${{ !cancelled() && needs.roma-trial.result == 'success' }}
     # ⛔ THIS WAS `macos-14`, AND GITHUB RETIRED THAT IMAGE ON 2026-11-02. A job naming a retired
     # image is CANCELLED in about a second, with no steps and no log — the reason is only an
     # annotation ("The configuration 'macos-14-arm64-us-default' is not supported"). The merge
