@@ -48,8 +48,9 @@ inputs:
     required: true
   plane:
     description: >-
-      Plane the profile must declare, e.g. `tbzl-boston`. Omit to accept whichever plane the
-      document names. ⚠ Asserted, like `tenant`; it does not select anything.
+      Plane the profile must declare, e.g. `tbzl-boston`. With a `config-url` it is only
+      asserted, like `tenant`, and may be omitted. Without one it also selects the profile,
+      and `tbzl-boston` is used when it is omitted.
     required: false
     default: ""
   config-version:
@@ -62,15 +63,15 @@ inputs:
     default: ""
   config-url:
     description: >-
-      URL of the build profile document itself — not a service base. It is fetched verbatim,
-      so a GitHub release asset, an S3 object or a `file://` path all work unchanged.
-      ⭐ A PLAIN DOCUMENT IS THE POINT: the profile is an ARTEFACT, so it can be published,
-      pinned, diffed and served by anything, and this Action needs no service to exist.
-      ⛔ Because the URL names the document, `tenant` is checked AGAINST it rather than used
-      to build it — see the `tenant` input.
-      ⏰ When `config.tbzl.dev` exists it serves a document at a stable URL and this input
-      goes back to having a default; the protocol does not change.
-    required: true
+      Normally left out: the profile of `tenant` on `plane` (`tbzl-boston` when no plane is
+      named) comes with the Action itself, so a repository on `@v1` gets a changed profile
+      with the next release and edits nothing.
+      Set it to pin one document, or to use one this repository does not hold. It is the URL
+      of the document itself, fetched verbatim: a release asset, an S3 object or a `file://`
+      path. A pinned document stays as it is when `v1` moves.
+      `tenant` is checked against the document either way.
+    required: false
+    default: ""
   phase:
     description: >-
       `configure` (default) or `resolve`.
@@ -232,8 +233,13 @@ runs:
         # a network problem.
         curl -sSL --fail-with-body --retry 3 --retry-connrefused \
              -o "$dest" "${base}/${asset}"
-        curl -sSL --fail-with-body --retry 3 -o "${RUNNER_TEMP}/sha256.txt" \
-             "${base}/tbzl-setup-sha256.txt"
+        # ⛔ THE CHECKSUMS COME FROM THIS COMMIT, NOT FROM THE RELEASE. This program reads the
+        # profile and exports RBE_TOKEN_URL, the address a workflow then sends its client secret
+        # to. A checksum file beside the program proves only that both came from one place:
+        # whoever can replace one can replace the other, and a workflow pinned to a commit
+        # would not notice. `release.yml` writes this file into the release commit.
+        sums="${GITHUB_ACTION_PATH}/checksums/${SETUP_TAG}.txt"
+        [ -s "$sums" ] || { echo "::error title=setup-tbzl::this commit of the Action holds no checksums for ${SETUP_TAG}. Use a release: tomato-bazel/setup-tbzl@v1"; exit 1; }
         # ⛔ COMPARE TWO HEX STRINGS. DO NOT REBUILD A CHECKSUM FILE WITH sed.
         #
         # The previous version did, and it failed 100% of the time — on Linux AND macOS — for
@@ -255,8 +261,8 @@ runs:
         # Extracting the field and comparing strings has no whitespace surface at all, and it
         # distinguishes "no checksum published" from "checksum did not match" instead of
         # reporting both as `FAILED open or read`.
-        want=$(awk -v a="${asset}" '$NF == a { print $1 }' "${RUNNER_TEMP}/sha256.txt")
-        [ -n "$want" ] || { echo "::error title=setup-tbzl::${SETUP_TAG} publishes no checksum for ${asset} — the release is incomplete. A half-published release looks complete from every angle except its asset list"; exit 1; }
+        want=$(awk -v a="${asset}" '$NF == a { print $1 }' "$sums")
+        [ -n "$want" ] || { echo "::error title=setup-tbzl::this commit holds no checksum for ${asset} at ${SETUP_TAG}"; exit 1; }
         got=$(shasum -a 256 "$dest" | awk '{ print $1 }')
         [ "$want" = "$got" ] || { echo "::error title=setup-tbzl::checksum mismatch for ${asset} at ${SETUP_TAG}: expected ${want}, got ${got}"; exit 1; }
         chmod +x "$dest"
@@ -279,7 +285,7 @@ runs:
         # "latest" there installed the OLDEST binary.
         #
         # A consumer pins `setup-tbzl@v1`, which resolves to a commit pinning an immutable
-        # release, which pins the binary by sha256 — one pin, three layers.
+        # release, and holds the sha256 of its binaries — one pin, three layers.
         SETUP_TAG: __RELEASE_TAG__
 
     # ── 2. the credential helper ─────────────────────────────────────────────────────────
@@ -309,8 +315,18 @@ runs:
         #
         # ⚠ AND THIS IS THE BINARY THAT HANDLES THE BEARER TOKEN. If either download deserved
         # the check more, it was this one.
-        curl -sSL --fail-with-body --retry 3 -o "${RUNNER_TEMP}/cred-helper-sha256.txt" \
-          "${base}/cred-helper-sha256.txt"
+        #
+        # ⭐ FOR THE DEFAULT RELEASE THE CHECKSUMS ARE IN THIS REPOSITORY, for the reason the step
+        # above gives. A workflow that names another `cred-helper-version` gets that release's own
+        # checksum file, which catches a broken download and not a replaced release.
+        sums="${GITHUB_ACTION_PATH}/checksums/${CRED_HELPER_TAG}.txt"
+        if [ -s "$sums" ]; then
+          cp "$sums" "${RUNNER_TEMP}/cred-helper-sha256.txt"
+        else
+          echo "::warning title=setup-tbzl::this release of the Action holds no checksums for ${CRED_HELPER_TAG}, so it checks the download against the file in that release"
+          curl -sSL --fail-with-body --retry 3 -o "${RUNNER_TEMP}/cred-helper-sha256.txt" \
+            "${base}/cred-helper-sha256.txt"
+        fi
         want=$(awk -v a="${asset}" '$NF == a { print $1 }' "${RUNNER_TEMP}/cred-helper-sha256.txt")
         [ -n "$want" ] || { echo "::error title=setup-tbzl::${CRED_HELPER_TAG} publishes no checksum for ${asset}"; exit 1; }
         got=$(shasum -a 256 "$dest" | awk '{ print $1 }')
@@ -343,13 +359,29 @@ runs:
           echo "path=${TBZL_PROFILE}" >> "$GITHUB_OUTPUT"
           exit 0
         fi
-        # ⚠ GitHub does NOT enforce `required: true` on composite-action inputs — an omitted
-        # one arrives as the empty string and `curl ""` fails with a message about a URL
-        # syntax error, which reads as a malformed URL rather than a missing one.
-        [ -n "${CONFIG_URL}" ] || {
-          echo "::error title=setup-tbzl::config-url is required and was empty. It is the URL of the build profile DOCUMENT (a release asset, an S3 object, or a file:// path) — there is no default, because guessing one is exactly the fall-back this Action refuses to do"
-          exit 1
-        }
+        # ⭐ WITHOUT A URL, THE PROFILE IS THE ONE IN THIS ACTION'S OWN CHECKOUT. GitHub puts the
+        # whole repository at the ref a workflow names on the runner, so the profile, this file
+        # and the binary it pins are from one release and need no further download.
+        #
+        # ⛔ CHOSEN BY WHAT THE DOCUMENT SAYS, NOT BY ITS FILE NAME, and exactly one must match.
+        # An unknown team stops here with a sentence, never with somebody else's profile.
+        if [ -z "${CONFIG_URL}" ]; then
+          plane="${PLANE:-tbzl-boston}"
+          found=()
+          for f in "${GITHUB_ACTION_PATH}"/tests/fixtures/tbzl-*.json; do
+            grep -qxF "  \"tenant\": \"${TENANT}\"," "$f" || continue
+            grep -qxF "  \"plane\": \"${plane}\"," "$f" || continue
+            found+=("$f")
+          done
+          if [ "${#found[@]}" -ne 1 ]; then
+            echo "::error title=setup-tbzl::this release holds ${#found[@]} profiles for tenant '${TENANT}' on plane '${plane}', and needs exactly one. Check the spelling of tenant and plane, or name a document with config-url"
+            exit 1
+          fi
+          echo "::notice title=setup-tbzl::using this release's $(basename "${found[0]}")"
+          cp "${found[0]}" "$out"
+          echo "path=${out}" >> "$GITHUB_OUTPUT"
+          exit 0
+        fi
         echo "::notice title=setup-tbzl::fetching ${CONFIG_URL}"
         # ⚠ file:// is supported by curl and is how this is exercised without a service.
         curl -sSL --fail-with-body --retry 3 --retry-connrefused --max-time 20 \
@@ -359,6 +391,8 @@ runs:
         echo "path=${out}" >> "$GITHUB_OUTPUT"
       env:
         CONFIG_URL: ${{ inputs.config-url }}
+        TENANT: ${{ inputs.tenant }}
+        PLANE: ${{ inputs.plane }}
 
     # ── 4. the sign-in, on a plane that has one ──────────────────────────────────────────
     #

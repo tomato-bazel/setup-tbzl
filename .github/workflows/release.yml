@@ -38,6 +38,7 @@ on:
       # and an action.yml-only fix would not have shipped. This PR only triggered a release
       # because it happens to add a file under `tests/` — luck, not design.
       - 'action.yml'
+      - 'checksums/**'
       - 'src/**'
       - 'tests/**'
       - 'Cargo.toml'
@@ -195,33 +196,17 @@ jobs:
           set -euo pipefail
           TAG="setuptbzl-${GITHUB_SHA:0:12}"
 
-          current=$(sed -n 's/^ *SETUP_TAG: *\(.*\)$/\1/p' action.yml | head -1)
-          [ -n "$current" ] || { echo "::error::could not read SETUP_TAG from action.yml — the pin cannot be updated and v1 must NOT move"; exit 1; }
+          # Reads the published programs back, then writes the tag into action.yml and their
+          # checksums into checksums/. The Action downloads the programs and checks them against
+          # its own commit, so a workflow that pins a commit runs exactly these bytes.
+          bash tools/release/pin.sh "$TAG" tbzl-setup-sha256.txt
 
-          if [ "$current" = "$TAG" ]; then
-            echo "::notice::action.yml already pins ${TAG}"
-          else
-            # ⛔ NO `sed -i`. THIS JOB RUNS ON macOS, BECAUSE IT BUILDS THE DARWIN BINARY
-            # NATIVELY — and BSD sed's `-i` REQUIRES a backup-extension argument where GNU's
-            # forbids one. The GNU spelling therefore read the script as the extension and the
-            # filename as the script:
-            #
-            #   sed: 1: "action.yml": command a expects \ followed by text
-            #
-            # ⚠ A message that names neither sed's dialect nor the flag, on the one step in this
-            # repository that had never run before. Writing through a temp file has no dialect.
-            tmp=$(mktemp)
-            sed "s|SETUP_TAG: ${current}|SETUP_TAG: ${TAG}|" action.yml > "$tmp" && mv "$tmp" action.yml
-            # ⚠ Verify the substitution rather than trusting sed, whose exit code is 0 whether or
-            # not it matched anything.
-            grep -q "SETUP_TAG: ${TAG}" action.yml || { echo "::error::pin rewrite did not take effect (still ${current})"; exit 1; }
-            # ⚠ COMMITTED, NEVER PUSHED TO A BRANCH. Only the release tags below point at this
-            # commit. main is protected and stays source-only.
-            git -c user.name='setup-tbzl-ci' -c user.email='ci@tomato-bazel.invalid' \
-              commit -q -a -m "release: pin action.yml at ${TAG}" \
-              -m "Written by release.yml after publishing ${TAG}. A hand-written pin can only ever name the PREVIOUS release, because the release for a commit does not exist until that commit is merged. This commit is reachable only from the release tags."
-            echo "::notice::pinned action.yml at ${TAG}"
-          fi
+          # ⚠ COMMITTED, NEVER PUSHED TO A BRANCH. Only the release tags below point at this
+          # commit. main is protected and stays source-only.
+          git add action.yml "checksums/${TAG}.txt"
+          git -c user.name='setup-tbzl-ci' -c user.email='ci@tomato-bazel.invalid' \
+            commit -q -m "release: pin action.yml at ${TAG}" \
+            -m "Written by release.yml after publishing ${TAG}. A hand-written pin can only ever name the PREVIOUS release, because the release for a commit does not exist until that commit is merged. This commit is reachable only from the release tags."
 
           # ⛔ THE TAGS POINT AT THE PINNED COMMIT, NOT AT $GITHUB_SHA. Those differ whenever the
           # step above committed, and the pinned commit is the only one whose action.yml names

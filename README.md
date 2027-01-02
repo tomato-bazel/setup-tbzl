@@ -1,6 +1,6 @@
 # setup-tbzl
 
-Name your tenant and where its profile lives. The platform decides everything else.
+Name your tenant. The platform decides everything else.
 
 ```yaml
 jobs:
@@ -12,19 +12,22 @@ jobs:
         id: tbzl
         with:
           tenant: gnomon-sh
-          config-url: https://github.com/tomato-bazel/setup-tbzl/releases/download/setuptbzl-fb750d3ddb01/tbzl-boston.json
       - run: bazel --bazelrc=${{ steps.tbzl.outputs.bazelrc }} build //...
 ```
 
 That is the whole configuration. No endpoint, no token URL, no scope, no
 `--credential_helper` host, no exec properties, no `--jobs`.
 
-⭐ **`config-url` names the document, and `tenant` is checked against it.** The
-profile is an artefact, not a query — which is what lets it be published, pinned
-and diffed, and is why this Action needs no service to exist. The cost of naming a
-document by URL is that a URL copied from another repo returns **HTTP 200 and a
-perfectly valid profile** that is simply someone else's; `tenant` is what makes
-that fatal rather than a build quietly running against another tenant's plane.
+⭐ **The profile comes with the Action.** Each release holds one profile per tenant
+in `tests/fixtures/`, and the Action takes the one whose `tenant` and `plane` match
+(`tbzl-boston` when no `plane` is given). So a repository on `@v1` gets a changed
+endpoint or a new recommendation with the next release, with no edit of its own.
+
+`config-url` pins one document instead, or names one this repository does not hold.
+It is a URL of the document itself, and it stays as it is when `v1` moves. A URL
+copied from another repository returns **HTTP 200 and a perfectly valid profile**
+that is simply someone else's, so `tenant` is checked against the document in both
+cases.
 
 ### A plane that signs the job in
 
@@ -55,9 +58,6 @@ A profile for such a plane says:
 ```
 
 ⚠ No such plane is live yet: the token service is not deployed.
-
-⏰ When `config.tbzl.dev` exists it will serve the same document at a stable URL and
-`config-url` gets a default back. The protocol does not change.
 
 ---
 
@@ -233,6 +233,11 @@ attributable and pinnable (`with: config-version:`).
 That is the whole contract. `v1` moves to each release, so you get fixes and new
 flags **without changing anything on your end**. If you want to freeze an exact
 version, pin `v1.Y.Z` — those are immutable and never rewritten.
+
+A commit SHA is the stricter pin, because a tag can be moved. The commit of a
+release holds the settings files and the checksums of both programs the Action
+downloads, so nothing it runs can change under it. That holds with the default
+`cred-helper-version` and without `config-url`.
 
 ⭐ **`main` is source; releases are tags.** `action.yml` on `main` carries
 `SETUP_TAG: __RELEASE_TAG__`, not a real pin. On merge, `release.yml` publishes
@@ -443,7 +448,8 @@ Stated plainly, because a half-known gap is worse than a known one.
    being down would not degrade builds — it would **stop every build on the plane**.
    A profile is a small, immutable, per-version document: an *artefact*, not a query.
 
-   Point `config-url` at an immutable release asset:
+   Without `config-url` the Action uses the copy in its own release. To pin one,
+   point `config-url` at an immutable release asset:
 
    ```
    https://github.com/tomato-bazel/setup-tbzl/releases/download/setuptbzl-<sha>/tbzl-boston.json

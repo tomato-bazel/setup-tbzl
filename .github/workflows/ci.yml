@@ -304,6 +304,57 @@ jobs:
             || { echo "::error::the pinned helper answered for rbe.tbzl.dev with NO token — it is not reading TBZL_CRED_REQUIRE"; exit 1; }
           echo "::notice::the pinned helper serves the token under ${var} and refuses without it"
 
+  # What a repository that names only its tenant gets, for every team and for a name no team has.
+  # One job each: the first call leaves TBZL_PROFILE behind, and a second call would reuse it.
+  profile-from-the-release:
+    name: profile of ${{ matrix.tenant }} without config-url
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { tenant: gnomon-sh, label: boston-linux-x64 }
+          - { tenant: fastverk, label: boston-linux-x64-fv }
+          - { tenant: tomato-bazel, label: boston-linux-x64-tbzl }
+          - { tenant: leangres, label: boston-linux-x64-leangres }
+          - { tenant: nobody, label: "" }
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0
+      - uses: bazel-contrib/setup-bazel@663f88d97adf17db2523a5b385d9407a562e5551  # 0.13.0
+        with:
+          bazelisk-cache: true
+          disk-cache: true
+      - name: Build the binary the Action will exec
+        run: |
+          set -euo pipefail
+          bazel build //:tbzl-setup
+          cp bazel-bin/tbzl-setup "${RUNNER_TEMP}/tbzl-setup"
+          echo "TBZL_SETUP_BIN=${RUNNER_TEMP}/tbzl-setup" >> "$GITHUB_ENV"
+      - name: Resolve with the tenant alone
+        id: resolve
+        continue-on-error: ${{ matrix.tenant == 'nobody' }}
+        uses: ./
+        with:
+          tenant: ${{ matrix.tenant }}
+          phase: resolve
+          skip-reachability: "true"
+      - name: The profile is that team's, or the step failed
+        env:
+          OUTCOME: ${{ steps.resolve.outcome }}
+          TENANT: ${{ matrix.tenant }}
+          LABEL: ${{ matrix.label }}
+        run: |
+          set -euo pipefail
+          if [ "$TENANT" = nobody ]; then
+            [ "$OUTCOME" = failure ] || { echo "::error::an unknown tenant was accepted"; exit 1; }
+            [ -z "${TBZL_PROFILE:-}" ] || { echo "::error::an unknown tenant left a profile behind"; exit 1; }
+            exit 0
+          fi
+          jq -e --arg t "$TENANT" --arg l "$LABEL" \
+            '.tenant == $t and .plane == "tbzl-boston" and .facts.runner_label == $l' "$TBZL_PROFILE"
+          test -n "$RBE_TOKEN_URL"
+          test -n "$RBE_TOKEN_SCOPE"
+
   # ⛔ THE RELEASE BUILD, ON THE RELEASE'S RUNNER, BEFORE THE MERGE THAT RUNS THE RELEASE.
   #
   # release.yml is the only workflow here that needs macOS, and it runs only on a push to main
@@ -436,8 +487,8 @@ jobs:
       # ⚠ THE CRED-HELPER LEG HAD NO CHECKSUM AT ALL until the same change: curl, then chmod +x,
       # on the binary that handles the bearer token.
       #
-      # This runs the real thing: both artifacts fetched, both checksums compared. A negative
-      # control follows, because a comparison that always passes would look identical to this one.
+      # This runs the real thing: the two steps are read out of action.yml and run against
+      # published programs, then run again with other checksums, where both must refuse.
       #
       # ⚠ THE SETUP TAG IS RESOLVED, NOT READ FROM action.yml. On a branch it is the
       # `__RELEASE_TAG__` placeholder — release.yml substitutes the real tag into the release
@@ -462,26 +513,8 @@ jobs:
           [ -n "$SETUP_TAG" ] && [ -n "$CH_TAG" ] || { echo "::error::could not resolve both tags (SETUP_TAG='${SETUP_TAG}' from published releases, CRED_HELPER='${CH_TAG}' from action.yml) — an empty tag would make every check below pass while testing nothing"; exit 1; }
           echo "::notice::verifying against: ${SETUP_TAG} / ${CH_TAG}"
 
-          verify() { # repo tag asset sumfile
-            local base="https://github.com/tomato-bazel/$1/releases/download/$2"
-            curl -sSL --fail-with-body --retry 3 -o /tmp/bin "$base/$3"
-            curl -sSL --fail-with-body --retry 3 -o /tmp/sums "$base/$4"
-            local want got
-            want=$(awk -v a="$3" '$NF == a { print $1 }' /tmp/sums)
-            [ -n "$want" ] || { echo "::error::$2 publishes no checksum for $3 — the release is incomplete"; return 1; }
-            got=$(shasum -a 256 /tmp/bin | awk '{ print $1 }')
-            [ "$want" = "$got" ] || { echo "::error::checksum mismatch for $3 at $2: expected $want, got $got"; return 1; }
-            echo "::notice::$3 verified"
-          }
-
-          verify setup-tbzl  "$SETUP_TAG" tbzl-setup-linux-amd64  tbzl-setup-sha256.txt
-          verify cred-helper "$CH_TAG"    cred-helper-linux-amd64 cred-helper-sha256.txt
-
-          # ⚠ NEGATIVE CONTROL. Without it, a `verify` that returned success unconditionally would
-          # produce exactly the output above. Half the incidents this repo exists for are checks
-          # that could not fail.
-          printf 'tampered' >> /tmp/bin
-          got=$(shasum -a 256 /tmp/bin | awk '{ print $1 }')
-          want=$(awk -v a="cred-helper-linux-amd64" '$NF == a { print $1 }' /tmp/sums)
-          [ "$want" != "$got" ] || { echo "::error::a MODIFIED binary matched the published checksum — the comparison above proves nothing"; exit 1; }
-          echo "::notice::negative control passed — a modified binary does not verify"
+          # A new default helper needs its checksums here, or nobody's pin covers it.
+          [ -s "checksums/${CH_TAG}.txt" ] || { echo "::error::action.yml installs ${CH_TAG} by default, but checksums/${CH_TAG}.txt does not exist. Copy that release's cred-helper-sha256.txt there"; exit 1; }
+          curl -sSL --fail-with-body --retry 3 -o "${RUNNER_TEMP}/published.txt" \
+            "https://github.com/tomato-bazel/setup-tbzl/releases/download/${SETUP_TAG}/tbzl-setup-sha256.txt"
+          bash tools/release/check-install.sh "$SETUP_TAG" "${RUNNER_TEMP}/published.txt"
