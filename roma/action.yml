@@ -41,6 +41,12 @@ outputs:
   executable:
     description: Absolute path to the verified Roma executable
     value: ${{ steps.install.outputs.executable }}
+  version:
+    description: Release tag of the installed Roma
+    value: ${{ steps.install.outputs.version }}
+  source:
+    description: Roma commit the installed release was built from
+    value: ${{ steps.install.outputs.source }}
 runs:
   using: composite
   steps:
@@ -128,7 +134,11 @@ runs:
         grep -Fxq "source=$ROMA_SOURCE" "$dir/BUILD-INFO"
         grep -Fxq "platform=$platform" "$dir/BUILD-INFO"
         test -x "$dir/roma"
-        printf 'executable=%s\n' "$dir/roma" >> "$GITHUB_OUTPUT"
+        {
+          printf 'executable=%s\n' "$dir/roma"
+          printf 'version=%s\n' "$ROMA_VERSION"
+          printf 'source=%s\n' "$ROMA_SOURCE"
+        } >> "$GITHUB_OUTPUT"
     - name: Resolve native module sources
       id: modules
       if: inputs.resolve-native-modules == 'true'

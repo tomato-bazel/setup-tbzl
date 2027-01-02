@@ -72,6 +72,7 @@ jobs:
           distribution: temurin
           java-version: '25'
       - name: Build and test with the pinned Roma release
+        id: roma
         uses: ./roma
         env:
           PATH: ${{ env.JAVA_HOME }}/bin:/usr/bin:/bin
@@ -93,3 +94,10 @@ jobs:
             --define
             @protobuf//bazel/toolchains:prefer_prebuilt_protoc=true
             //...
+      - name: The action names the release it installed
+        env:
+          VERSION: ${{ steps.roma.outputs.version }}
+          SOURCE: ${{ steps.roma.outputs.source }}
+        run: |
+          grep -Fxq "version=$VERSION" roma/pinned-release
+          grep -Fxq "source=$SOURCE" roma/pinned-release

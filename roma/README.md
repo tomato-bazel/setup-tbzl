@@ -1,6 +1,6 @@
 # Build and test with Roma
 
-This composite action runs `roma build //...` followed by `roma test //...` by default in the checked-out workspace. A download, verification, build, or test failure fails the step. The action returns the installed executable path as the `executable` output. It can isolate Gazelle's Go caches within a job. It does not publish build artifacts.
+This composite action runs `roma build //...` followed by `roma test //...` by default in the checked-out workspace. A download, verification, build, or test failure fails the step. The action returns the installed executable path as the `executable` output, and the release it installed as `version` and `source`. It can isolate Gazelle's Go caches within a job. It does not publish build artifacts.
 
 Use a trusted job with checkout, Bash, GitHub CLI, `shasum`, and `tar`. Select the runner in the calling job. Keep the version, source commit, and digest together in reviewed configuration. The digest must identify the archive for that job's native platform.
 
